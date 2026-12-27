@@ -10,7 +10,6 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { MaterialIcons } from '@expo/vector-icons';
 import { useApp } from '../../src/context/AppContext';
 import { api } from '../../src/lib/api';
 import { calculateGoldBalls, calculateRefinedGold } from '../../src/lib/goldMath';
@@ -22,11 +21,10 @@ import {
   EmptyState,
   InputField,
   LoadingView,
-  SectionTitle,
   SegmentedControl,
   SheetModal,
 } from '../../src/components/UI';
-import { Colors, Radii } from '../../src/theme';
+import { Colors, Fonts, Radii } from '../../src/theme';
 import { CustomerItem, GoldType, LoanItem } from '../../src/types';
 
 interface CustomerViewData {
@@ -52,7 +50,6 @@ export default function CustomerProfileScreen() {
   const [tab, setTab] = useState<'loans' | 'purchases' | 'safekeep'>('loans');
   const [submitting, setSubmitting] = useState(false);
 
-  // Issue Loan Modal
   const [loanModal, setLoanModal] = useState(false);
   const [principal, setPrincipal] = useState('');
   const [hasCollateral, setHasCollateral] = useState<'no' | 'yes'>('no');
@@ -61,38 +58,38 @@ export default function CustomerProfileScreen() {
   const [colVol, setColVol] = useState('');
   const [loanNotes, setLoanNotes] = useState('');
 
-  // Deposit Safe-Keep Modal
   const [depositModal, setDepositModal] = useState(false);
   const [depType, setDepType] = useState<GoldType>('refined');
   const [depGrams, setDepGrams] = useState('');
   const [depVol, setDepVol] = useState('');
 
-  // Liquidate Kept Gold Modal
   const [liqModal, setLiqModal] = useState(false);
   const [liqType, setLiqType] = useState<GoldType>('refined');
   const [liqGrams, setLiqGrams] = useState('');
   const [liqPrice, setLiqPrice] = useState('');
 
-  // Smelt / Convert Keeper Balls Modal
   const [convModal, setConvModal] = useState(false);
   const [convBallsUsed, setConvBallsUsed] = useState('');
   const [convRefGrams, setConvRefGrams] = useState('');
   const [convRefVol, setConvRefVol] = useState('');
 
-  const loadProfile = useCallback(async (isRefresh = false) => {
-    if (!id) return;
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-    try {
-      const res = await api.get<CustomerViewData>(`/customers/view.php?customer_id=${id}`);
-      setData(res);
-    } catch (err: any) {
-      showToast(err?.message || 'Failed to load profile', 'error');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [id, showToast]);
+  const loadProfile = useCallback(
+    async (isRefresh = false) => {
+      if (!id) return;
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      try {
+        const res = await api.get<CustomerViewData>(`/customers/view.php?customer_id=${id}`);
+        setData(res);
+      } catch (err: any) {
+        showToast(err?.message || 'Failed to load profile', 'error');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [id, showToast]
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -127,7 +124,7 @@ export default function CustomerProfileScreen() {
         onPress: async () => {
           try {
             await api.post('/customers/make_keeper.php', { customer_id: data.profile.id });
-            showToast('Customer promoted to Keeper!', 'success');
+            showToast('Promoted to Keeper!', 'success');
             loadProfile(true);
           } catch (err: any) {
             showToast(err?.message || 'Failed to promote', 'error');
@@ -139,26 +136,22 @@ export default function CustomerProfileScreen() {
 
   const handleClearHistory = () => {
     if (!data) return;
-    Alert.alert(
-      'Clear Profile History?',
-      'Hides settled loans and past walk-in purchases from this customer profile (keeps financial ledger intact).',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Clear History',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await api.post('/customers/clear_history.php', { customer_id: data.profile.id });
-              showToast('Profile history cleared', 'success');
-              loadProfile(true);
-            } catch (err: any) {
-              showToast(err?.message || 'Failed to clear history', 'error');
-            }
-          },
+    Alert.alert('Clear Profile History?', 'Hides settled loans and past walk-in purchases from this profile.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Clear History',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await api.post('/customers/clear_history.php', { customer_id: data.profile.id });
+            showToast('Profile history cleared', 'success');
+            loadProfile(true);
+          } catch (err: any) {
+            showToast(err?.message || 'Failed to clear history', 'error');
+          }
         },
-      ]
-    );
+      },
+    ]);
   };
 
   const handleIssueLoan = async () => {
@@ -182,7 +175,7 @@ export default function CustomerProfileScreen() {
     setSubmitting(true);
     try {
       await api.post('/loans/issue.php', payload);
-      showToast('Loan issued successfully!', 'success');
+      showToast('Loan issued!', 'success');
       setLoanModal(false);
       setPrincipal('');
       setColGrams('');
@@ -209,7 +202,7 @@ export default function CustomerProfileScreen() {
         volume: depType === 'refined' ? parseFloat(depVol) || null : null,
         total_blades: depType === 'balls' ? g / 0.8 : null,
       });
-      showToast('Gold deposited into Safe-Keep vault!', 'success');
+      showToast('Deposited into Safe-Keep!', 'success');
       setDepositModal(false);
       setDepGrams('');
       setDepVol('');
@@ -245,7 +238,7 @@ export default function CustomerProfileScreen() {
     setSubmitting(true);
     try {
       await api.post('/keepers/liquidate.php', payload);
-      showToast('Kept gold liquidated & paid out!', 'success');
+      showToast('Kept gold liquidated!', 'success');
       setLiqModal(false);
       setLiqGrams('');
       setLiqPrice('');
@@ -272,7 +265,7 @@ export default function CustomerProfileScreen() {
         refined_grams: rGrams,
         refined_volume: rVol,
       });
-      showToast('Keeper balls smelted to refined gold!', 'success');
+      showToast('Keeper balls converted to refined gold!', 'success');
       setConvModal(false);
       setConvBallsUsed('');
       setConvRefGrams('');
@@ -285,7 +278,7 @@ export default function CustomerProfileScreen() {
     }
   };
 
-  if (loading || !data) return <LoadingView label="Loading customer profile..." />;
+  if (loading || !data) return <LoadingView label="Loading profile..." />;
 
   const { profile, active_debt, current_kept_gold } = data;
   const isKeeper = profile.type === 'keeper';
@@ -294,13 +287,15 @@ export default function CustomerProfileScreen() {
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadProfile(true)} tintColor={Colors.primary} />}
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={() => loadProfile(true)} tintColor={Colors.primary} />
+      }
     >
-      {/* Header Card */}
       <Card style={styles.headerCard}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <View style={[styles.avatar, { backgroundColor: isKeeper ? Colors.warningSoft : Colors.primarySoft }]}>
-            <Text style={[styles.avatarText, { color: isKeeper ? Colors.gold : Colors.primary }]}>
+          <View style={[styles.avatar, { backgroundColor: isKeeper ? Colors.goldSoft : Colors.primarySoft }]}>
+            <Text style={[styles.avatarText, { color: isKeeper ? Colors.goldBright : Colors.primary }]}>
               {(profile.name || 'C').charAt(0).toUpperCase()}
             </Text>
           </View>
@@ -310,13 +305,12 @@ export default function CustomerProfileScreen() {
               {profile.phone || 'No phone'}
               {profile.customer_uid ? ` · ${profile.customer_uid}` : ''}
             </Text>
-            <View style={{ flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+            <View style={{ marginTop: 6 }}>
               <Badge
-                label={profile.type.toUpperCase()}
-                color={isKeeper ? Colors.gold : Colors.primary}
-                bg={isKeeper ? Colors.warningSoft : Colors.primarySoft}
+                label={isKeeper ? 'Keeper' : profile.type === 'group' ? 'Group' : 'Individual'}
+                color={isKeeper ? Colors.goldBright : Colors.primary}
+                bg={isKeeper ? Colors.goldSoft : Colors.primarySoft}
               />
-              {profile.business_name ? <Badge label={profile.business_name} color={Colors.textSecondary} bg={Colors.bgSubtle} /> : null}
             </View>
           </View>
         </View>
@@ -324,7 +318,7 @@ export default function CustomerProfileScreen() {
         {!isKeeper && (
           <AppButton
             title="Promote to Keeper"
-            icon="star"
+            icon="star-outline"
             variant="outline"
             compact
             onPress={handleMakeKeeper}
@@ -333,46 +327,36 @@ export default function CustomerProfileScreen() {
         )}
       </Card>
 
-      {/* Financial & Vault Summary */}
       <View style={styles.twoCol}>
-        <Card style={{ flex: 1, padding: 14 }}>
+        <Card style={styles.kpiCard}>
           <Text style={styles.kpiLabel}>Active Debt</Text>
-          <Text style={[styles.kpiVal, { color: (active_debt?.total_amount_ghs || 0) > 0 ? Colors.danger : Colors.success }]}>
-            {formatGHS(active_debt?.total_amount_ghs || 0)}
+          <Text
+            style={[
+              styles.kpiVal,
+              { color: (active_debt?.total_amount_ghs || 0) > 0 ? Colors.danger : Colors.success },
+            ]}
+          >
+            {formatGHS(active_debt?.total_amount_ghs || 0, 0)}
           </Text>
-          <Text style={styles.kpiSub}>Settled: {formatGHS(data.total_settled_ghs || 0)}</Text>
+          <Text style={styles.kpiSub}>Settled · {formatGHS(data.total_settled_ghs || 0, 0)}</Text>
         </Card>
 
-        <Card style={{ flex: 1, padding: 14 }}>
-          <Text style={styles.kpiLabel}>Kept Gold Vault</Text>
+        <Card style={styles.kpiCard}>
+          <Text style={styles.kpiLabel}>Kept Gold</Text>
           <Text style={styles.kpiVal}>
             {formatNum((current_kept_gold?.refined_grams || 0) + (current_kept_gold?.balls_grams || 0))} g
           </Text>
           <Text style={styles.kpiSub}>
-            Ref: {formatNum(safeKeep.refined_grams)}g · Balls: {formatNum(safeKeep.balls_grams)}g
+            Ref {formatNum(safeKeep.refined_grams)}g · Balls {formatNum(safeKeep.balls_grams)}g
           </Text>
         </Card>
       </View>
 
-      {/* Quick Action Bar */}
       <View style={styles.actionGrid}>
         {!isSalesperson && (
-          <AppButton
-            title="Issue Loan"
-            icon="account-balance-wallet"
-            compact
-            onPress={() => setLoanModal(true)}
-            style={styles.actionBtn}
-          />
+          <AppButton title="Issue Loan" icon="account-balance-wallet" compact onPress={() => setLoanModal(true)} style={styles.actionBtn} />
         )}
-        <AppButton
-          title="Safe-Keep"
-          icon="inventory-2"
-          variant="outline"
-          compact
-          onPress={() => setDepositModal(true)}
-          style={styles.actionBtn}
-        />
+        <AppButton title="Safe-Keep" icon="inventory-2" variant="outline" compact onPress={() => setDepositModal(true)} style={styles.actionBtn} />
         <AppButton
           title="Liquidate"
           icon="payments"
@@ -400,19 +384,18 @@ export default function CustomerProfileScreen() {
         )}
       </View>
 
-      {/* Journey Tabs */}
       <SegmentedControl
         value={tab}
         onChange={setTab}
         options={[
           { label: `Loans (${data.all_loans?.length || 0})`, value: 'loans' },
-          { label: `Purchases (${data.all_purchases?.length || 0})`, value: 'purchases' },
-          { label: `Safe-Keep (${data.all_safe_keeps?.length || 0})`, value: 'safekeep' },
+          { label: `Buys (${data.all_purchases?.length || 0})`, value: 'purchases' },
+          { label: `Vault (${data.all_safe_keeps?.length || 0})`, value: 'safekeep' },
         ]}
       />
 
       {tab === 'loans' && (
-        <Card style={{ padding: 0, overflow: 'hidden' }}>
+        <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
           {!data.all_loans || data.all_loans.length === 0 ? (
             <EmptyState icon="account-balance-wallet" title="No loans recorded" />
           ) : (
@@ -424,24 +407,14 @@ export default function CustomerProfileScreen() {
                 style={[styles.listRow, idx < data.all_loans.length - 1 && styles.divider]}
               >
                 <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Text style={styles.rowTitle}>{loan.loan_uid || `Loan #${loan.id}`}</Text>
-                    <Badge
-                      label={loan.status.toUpperCase()}
-                      color={loan.status === 'active' ? Colors.warning : Colors.success}
-                      bg={loan.status === 'active' ? Colors.warningSoft : Colors.successSoft}
-                    />
-                  </View>
+                  <Text style={styles.rowTitle}>{loan.loan_uid || `Loan #${loan.id}`}</Text>
                   <Text style={styles.rowSub}>
-                    {loan.type === 'collateral' ? 'Collateral Loan' : 'Standard Loan'} · {formatDate(loan.created_at)}
+                    {loan.type === 'collateral' ? 'Collateral' : 'Standard'} · {loan.status} · {formatDate(loan.created_at)}
                   </Text>
                 </View>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={[styles.rowAmount, { color: loan.status === 'active' ? Colors.danger : Colors.success }]}>
-                    {formatGHS(loan.principal_amount)}
-                  </Text>
-                  <Text style={styles.rowSub}>Orig: {formatGHS(loan.original_principal || loan.principal_amount)}</Text>
-                </View>
+                <Text style={[styles.rowAmount, { color: loan.status === 'active' ? Colors.danger : Colors.success }]}>
+                  {formatGHS(loan.principal_amount, 0)}
+                </Text>
               </TouchableOpacity>
             ))
           )}
@@ -449,19 +422,19 @@ export default function CustomerProfileScreen() {
       )}
 
       {tab === 'purchases' && (
-        <Card style={{ padding: 0, overflow: 'hidden' }}>
+        <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
           {!data.all_purchases || data.all_purchases.length === 0 ? (
-            <EmptyState icon="shopping-cart" title="No walk-in purchases" />
+            <EmptyState icon="shopping-bag" title="No walk-in purchases" />
           ) : (
             data.all_purchases.map((p, idx) => (
               <View key={p.id} style={[styles.listRow, idx < data.all_purchases.length - 1 && styles.divider]}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.rowTitle}>{p.transaction_ref || `#PUR-${p.id}`}</Text>
                   <Text style={styles.rowSub}>
-                    {p.gold_type.toUpperCase()} · {formatNum(p.weight_grams)} g · {formatDateTime(p.created_at)}
+                    {p.gold_type} · {formatNum(p.weight_grams)} g · {formatDateTime(p.created_at)}
                   </Text>
                 </View>
-                <Text style={[styles.rowAmount, { color: Colors.danger }]}>{formatGHS(p.total_paid_ghs)}</Text>
+                <Text style={styles.rowAmount}>{formatGHS(p.total_paid_ghs, 0)}</Text>
               </View>
             ))
           )}
@@ -469,20 +442,17 @@ export default function CustomerProfileScreen() {
       )}
 
       {tab === 'safekeep' && (
-        <Card style={{ padding: 0, overflow: 'hidden' }}>
+        <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
           {!data.all_safe_keeps || data.all_safe_keeps.length === 0 ? (
             <EmptyState icon="inventory-2" title="No active safe-keep gold" />
           ) : (
             data.all_safe_keeps.map((sk, idx) => (
               <View key={sk.id} style={[styles.listRow, idx < data.all_safe_keeps.length - 1 && styles.divider]}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.rowTitle}>{sk.gold_type.toUpperCase()} Gold</Text>
+                  <Text style={[styles.rowTitle, { textTransform: 'capitalize' }]}>{sk.gold_type} Gold</Text>
                   <Text style={styles.rowSub}>{formatDateTime(sk.created_at)}</Text>
                 </View>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={styles.rowAmount}>{formatNum(sk.weight_grams, 4)} g</Text>
-                  {sk.volume ? <Text style={styles.rowSub}>Vol: {formatNum(sk.volume, 4)}</Text> : null}
-                </View>
+                <Text style={styles.rowAmount}>{formatNum(sk.weight_grams, 4)} g</Text>
               </View>
             ))
           )}
@@ -490,36 +460,20 @@ export default function CustomerProfileScreen() {
       )}
 
       {!isSalesperson && (
-        <AppButton
-          title="Clear Settled Profile History"
-          icon="cleaning-services"
-          variant="outline"
-          compact
-          onPress={handleClearHistory}
-          style={{ marginTop: 6 }}
-        />
+        <AppButton title="Clear Settled History" icon="cleaning-services" variant="outline" compact onPress={handleClearHistory} />
       )}
 
-      {/* ISSUE LOAN MODAL */}
+      {/* Modals */}
       <SheetModal visible={loanModal} title={`Issue Loan · ${profile.name}`} onClose={() => setLoanModal(false)}>
-        <InputField
-          label="Loan Principal (GHS)"
-          required
-          keyboardType="decimal-pad"
-          placeholder="0.00"
-          suffix="GHS"
-          value={principal}
-          onChangeText={setPrincipal}
-        />
-        <Text style={styles.fieldLabel}>Collateral Attached?</Text>
+        <InputField label="Principal Amount" required keyboardType="decimal-pad" placeholder="0.00" suffix="GHS" value={principal} onChangeText={setPrincipal} />
         <SegmentedControl
           value={hasCollateral}
           onChange={setHasCollateral}
           options={[
-            { label: 'Standard (No)', value: 'no' },
-            { label: 'With Gold Collateral', value: 'yes' },
+            { label: 'Standard', value: 'no' },
+            { label: 'With Collateral', value: 'yes' },
           ]}
-          style={{ marginBottom: 14 }}
+          style={{ marginBottom: 16 }}
         />
         {hasCollateral === 'yes' && (
           <>
@@ -527,70 +481,38 @@ export default function CustomerProfileScreen() {
               value={colType}
               onChange={setColType}
               options={[
-                { label: 'Refined Gold', value: 'refined' },
+                { label: 'Refined', value: 'refined' },
                 { label: 'Gold Balls', value: 'balls' },
               ]}
               style={{ marginBottom: 14 }}
             />
-            <InputField
-              label="Collateral Weight (g)"
-              required
-              keyboardType="decimal-pad"
-              placeholder="0.00"
-              suffix="g"
-              value={colGrams}
-              onChangeText={setColGrams}
-            />
+            <InputField label="Collateral Weight" required keyboardType="decimal-pad" suffix="g" value={colGrams} onChangeText={setColGrams} />
             {colType === 'refined' && (
-              <InputField
-                label="Collateral Water Volume"
-                keyboardType="decimal-pad"
-                placeholder="0.00"
-                suffix="v"
-                value={colVol}
-                onChangeText={setColVol}
-              />
+              <InputField label="Collateral Volume" keyboardType="decimal-pad" suffix="v" value={colVol} onChangeText={setColVol} />
             )}
           </>
         )}
         <InputField label="Notes" placeholder="Optional remarks" value={loanNotes} onChangeText={setLoanNotes} />
-        <AppButton title="Issue Loan" icon="check-circle" loading={submitting} onPress={handleIssueLoan} />
+        <AppButton title="Issue Loan" icon="check" loading={submitting} onPress={handleIssueLoan} />
       </SheetModal>
 
-      {/* DEPOSIT SAFE-KEEP MODAL */}
-      <SheetModal visible={depositModal} title="Safe-Keep Gold Deposit" onClose={() => setDepositModal(false)}>
+      <SheetModal visible={depositModal} title="Safe-Keep Deposit" onClose={() => setDepositModal(false)}>
         <SegmentedControl
           value={depType}
           onChange={setDepType}
           options={[
-            { label: 'Refined Gold', value: 'refined' },
+            { label: 'Refined', value: 'refined' },
             { label: 'Gold Balls', value: 'balls' },
           ]}
-          style={{ marginBottom: 14 }}
+          style={{ marginBottom: 16 }}
         />
-        <InputField
-          label="Weight (Grams)"
-          required
-          keyboardType="decimal-pad"
-          placeholder="0.00"
-          suffix="g"
-          value={depGrams}
-          onChangeText={setDepGrams}
-        />
+        <InputField label="Weight" required keyboardType="decimal-pad" suffix="g" value={depGrams} onChangeText={setDepGrams} />
         {depType === 'refined' && (
-          <InputField
-            label="Water Volume"
-            keyboardType="decimal-pad"
-            placeholder="0.00"
-            suffix="v"
-            value={depVol}
-            onChangeText={setDepVol}
-          />
+          <InputField label="Water Volume" keyboardType="decimal-pad" suffix="v" value={depVol} onChangeText={setDepVol} />
         )}
-        <AppButton title="Deposit to Safe-Keep" icon="inventory-2" loading={submitting} onPress={handleDeposit} />
+        <AppButton title="Confirm Deposit" icon="inventory-2" loading={submitting} onPress={handleDeposit} />
       </SheetModal>
 
-      {/* LIQUIDATE MODAL */}
       <SheetModal visible={liqModal} title="Liquidate Keeper Gold" onClose={() => setLiqModal(false)}>
         <SegmentedControl
           value={liqType}
@@ -599,77 +521,29 @@ export default function CustomerProfileScreen() {
             { label: `Refined (${formatNum(safeKeep.refined_grams)}g)`, value: 'refined' },
             { label: `Balls (${formatNum(safeKeep.balls_grams)}g)`, value: 'balls' },
           ]}
-          style={{ marginBottom: 14 }}
+          style={{ marginBottom: 16 }}
         />
-        <InputField
-          label="Grams to Liquidate"
-          required
-          keyboardType="decimal-pad"
-          placeholder="0.00"
-          suffix="g"
-          value={liqGrams}
-          onChangeText={setLiqGrams}
-        />
+        <InputField label="Grams to Liquidate" required keyboardType="decimal-pad" suffix="g" value={liqGrams} onChangeText={setLiqGrams} />
         <InputField
           label={liqType === 'refined' ? 'Price (23kt / Pound)' : 'Price per Blade'}
           required
           keyboardType="decimal-pad"
-          placeholder="0"
           suffix="GHS"
           value={liqPrice}
           onChangeText={setLiqPrice}
         />
         <View style={styles.previewCard}>
           <Text style={styles.kpiLabel}>Calculated Payout</Text>
-          <Text style={{ fontSize: 22, fontWeight: '900', color: Colors.danger, marginTop: 4 }}>
-            {formatGHS(liqCalc.totalPayout)}
-          </Text>
+          <Text style={styles.previewAmt}>{formatGHS(liqCalc.totalPayout)}</Text>
         </View>
-        <AppButton
-          title="Confirm Liquidation & Pay"
-          icon="payments"
-          variant="success"
-          loading={submitting}
-          onPress={handleLiquidate}
-        />
+        <AppButton title="Confirm Liquidation" icon="payments" variant="success" loading={submitting} onPress={handleLiquidate} />
       </SheetModal>
 
-      {/* SMELT / CONVERT KEEPER BALLS MODAL */}
-      <SheetModal visible={convModal} title="Smelt Keeper Balls to Refined" onClose={() => setConvModal(false)}>
-        <InputField
-          label={`Balls Used (Max ${formatNum(safeKeep.balls_grams)}g)`}
-          required
-          keyboardType="decimal-pad"
-          placeholder="0.00"
-          suffix="g"
-          value={convBallsUsed}
-          onChangeText={setConvBallsUsed}
-        />
-        <InputField
-          label="Refined Grams Produced"
-          required
-          keyboardType="decimal-pad"
-          placeholder="0.00"
-          suffix="g"
-          value={convRefGrams}
-          onChangeText={setConvRefGrams}
-        />
-        <InputField
-          label="Refined Water Volume"
-          required
-          keyboardType="decimal-pad"
-          placeholder="0.00"
-          suffix="v"
-          value={convRefVol}
-          onChangeText={setConvRefVol}
-        />
-        <AppButton
-          title="Confirm Smelt & Convert"
-          icon="local-fire-department"
-          variant="warning"
-          loading={submitting}
-          onPress={handleConvertBalls}
-        />
+      <SheetModal visible={convModal} title="Smelt Balls to Refined" onClose={() => setConvModal(false)}>
+        <InputField label={`Balls Used (Max ${formatNum(safeKeep.balls_grams)}g)`} required keyboardType="decimal-pad" suffix="g" value={convBallsUsed} onChangeText={setConvBallsUsed} />
+        <InputField label="Refined Grams Produced" required keyboardType="decimal-pad" suffix="g" value={convRefGrams} onChangeText={setConvRefGrams} />
+        <InputField label="Refined Water Volume" required keyboardType="decimal-pad" suffix="v" value={convRefVol} onChangeText={setConvRefVol} />
+        <AppButton title="Confirm Smelt" icon="local-fire-department" variant="warning" loading={submitting} onPress={handleConvertBalls} />
       </SheetModal>
     </ScrollView>
   );
@@ -677,23 +551,24 @@ export default function CustomerProfileScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bgMain },
-  content: { padding: 16, paddingBottom: 36, gap: 12 },
-  headerCard: { padding: 16 },
-  avatar: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: 22, fontWeight: '800' },
-  name: { fontSize: 18, fontWeight: '800', color: Colors.textMain },
-  meta: { fontSize: 13, color: Colors.textMuted, marginTop: 2 },
-  twoCol: { flexDirection: 'row', gap: 10 },
-  kpiLabel: { fontSize: 11.5, fontWeight: '700', color: Colors.textMuted, textTransform: 'uppercase' },
-  kpiVal: { fontSize: 19, fontWeight: '900', color: Colors.textMain, marginTop: 4 },
-  kpiSub: { fontSize: 11.5, color: Colors.textMuted, marginTop: 4 },
-  actionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40, gap: 16 },
+  headerCard: { padding: 18 },
+  avatar: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontFamily: Fonts.displayBold, fontSize: 22 },
+  name: { fontFamily: Fonts.displaySemi, fontSize: 19, color: Colors.textMain },
+  meta: { fontFamily: Fonts.regular, fontSize: 13, color: Colors.textMuted, marginTop: 3 },
+  twoCol: { flexDirection: 'row', gap: 12 },
+  kpiCard: { flex: 1, padding: 16 },
+  kpiLabel: { fontFamily: Fonts.semi, fontSize: 12, color: Colors.textMuted },
+  kpiVal: { fontFamily: Fonts.displayBold, fontSize: 20, color: Colors.textMain, marginTop: 6, fontVariant: ['tabular-nums'] },
+  kpiSub: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textMuted, marginTop: 4 },
+  actionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   actionBtn: { flexGrow: 1, minWidth: '46%' },
-  listRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14, gap: 10 },
-  divider: { borderBottomWidth: 1, borderBottomColor: Colors.borderLight },
-  rowTitle: { fontSize: 14.5, fontWeight: '800', color: Colors.textMain },
-  rowSub: { fontSize: 12, color: Colors.textMuted, marginTop: 3 },
-  rowAmount: { fontSize: 15, fontWeight: '800', color: Colors.textMain },
-  fieldLabel: { fontSize: 12, fontWeight: '700', color: Colors.textSecondary, textTransform: 'uppercase', marginBottom: 6 },
-  previewCard: { backgroundColor: Colors.bgMain, borderRadius: Radii.md, padding: 14, alignItems: 'center', marginBottom: 14, borderWidth: 1, borderColor: Colors.border },
+  listRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, gap: 12 },
+  divider: { borderBottomWidth: 1, borderBottomColor: Colors.divider },
+  rowTitle: { fontFamily: Fonts.semi, fontSize: 14.5, color: Colors.textMain },
+  rowSub: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textMuted, marginTop: 3 },
+  rowAmount: { fontFamily: Fonts.displaySemi, fontSize: 15, color: Colors.textMain, fontVariant: ['tabular-nums'] },
+  previewCard: { backgroundColor: Colors.bgMain, borderRadius: Radii.md, padding: 16, alignItems: 'center', marginBottom: 16 },
+  previewAmt: { fontFamily: Fonts.displayBold, fontSize: 24, color: Colors.danger, marginTop: 4, fontVariant: ['tabular-nums'] },
 });

@@ -8,7 +8,6 @@ import { api } from '../src/lib/api';
 import { formatDate, formatGHS } from '../src/lib/format';
 import {
   AppButton,
-  Badge,
   Card,
   EmptyState,
   InputField,
@@ -16,7 +15,7 @@ import {
   SegmentedControl,
   SheetModal,
 } from '../src/components/UI';
-import { Colors } from '../src/theme';
+import { Colors, Fonts, Radii } from '../src/theme';
 import { ExpenseItem } from '../src/types';
 
 export default function ExpensesScreen() {
@@ -28,7 +27,6 @@ export default function ExpensesScreen() {
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
   const [totals, setTotals] = useState({ today: 0, month: 0, lifetime: 0 });
 
-  // Log Expense Modal
   const [logVisible, setLogVisible] = useState(false);
   const [desc, setDesc] = useState('');
   const [amount, setAmount] = useState('');
@@ -121,76 +119,98 @@ export default function ExpensesScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.topWrap}>
-        <View style={styles.kpiRow}>
-          <Card style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Today</Text>
-            <Text style={styles.kpiVal}>{formatGHS(totals.today, 0)}</Text>
-          </Card>
-          <Card style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>This Month</Text>
-            <Text style={styles.kpiVal}>{formatGHS(totals.month, 0)}</Text>
-          </Card>
-          <Card style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Lifetime</Text>
-            <Text style={styles.kpiVal}>{formatGHS(totals.lifetime, 0)}</Text>
-          </Card>
-        </View>
-
-        <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-          <SegmentedControl
-            value={status}
-            onChange={setStatus}
-            options={[
-              { label: 'Active', value: 'active' },
-              { label: 'Voided', value: 'voided' },
-              { label: 'All', value: 'all' },
-            ]}
-            style={{ flex: 1 }}
-          />
-          <AppButton title="Log" icon="add" compact onPress={() => setLogVisible(true)} />
-        </View>
-      </View>
-
       <FlatList
         data={expenses}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadExpenses(true)} tintColor={Colors.primary} />}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={() => loadExpenses(true)} tintColor={Colors.primary} />
+        }
+        ListHeaderComponent={
+          <View style={styles.topWrap}>
+            <View style={styles.kpiRow}>
+              <Card style={styles.kpiCard}>
+                <Text style={styles.kpiLabel}>Today</Text>
+                <Text style={styles.kpiVal} numberOfLines={1} adjustsFontSizeToFit>
+                  {formatGHS(totals.today, 0)}
+                </Text>
+              </Card>
+              <Card style={styles.kpiCard}>
+                <Text style={styles.kpiLabel}>This Month</Text>
+                <Text style={styles.kpiVal} numberOfLines={1} adjustsFontSizeToFit>
+                  {formatGHS(totals.month, 0)}
+                </Text>
+              </Card>
+              <Card style={styles.kpiCard}>
+                <Text style={styles.kpiLabel}>Lifetime</Text>
+                <Text style={styles.kpiVal} numberOfLines={1} adjustsFontSizeToFit>
+                  {formatGHS(totals.lifetime, 0)}
+                </Text>
+              </Card>
+            </View>
+
+            <View style={styles.controlsRow}>
+              <SegmentedControl
+                value={status}
+                onChange={setStatus}
+                options={[
+                  { label: 'Active', value: 'active' },
+                  { label: 'Voided', value: 'voided' },
+                  { label: 'All', value: 'all' },
+                ]}
+                style={{ flex: 1 }}
+              />
+              <AppButton title="Log" icon="add" compact onPress={() => setLogVisible(true)} />
+            </View>
+          </View>
+        }
         ListEmptyComponent={<EmptyState icon="receipt-long" title="No expenses recorded" />}
         renderItem={({ item }) => {
           const isVoided = item.status === 'voided';
           const canAct = (!isVoided && !isSalesperson) || (isVoided && isAdmin);
           return (
-            <Card style={[styles.rowCard, isVoided && { opacity: 0.7 }]}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+            <Card style={[styles.rowCard, isVoided && { opacity: 0.65 }]}>
+              <View style={styles.rowInner}>
+                <View
+                  style={[
+                    styles.iconTile,
+                    { backgroundColor: isVoided ? Colors.bgSubtle : Colors.dangerSoft },
+                  ]}
+                >
+                  <MaterialIcons
+                    name={isVoided ? 'block' : 'receipt-long'}
+                    size={18}
+                    color={isVoided ? Colors.textMuted : Colors.danger}
+                  />
+                </View>
+
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.desc, isVoided && { textDecorationLine: 'line-through' }]}>
+                  <Text
+                    style={[styles.desc, isVoided && { textDecorationLine: 'line-through', color: Colors.textMuted }]}
+                    numberOfLines={2}
+                  >
                     {item.description}
                   </Text>
                   <Text style={styles.meta}>
-                    {formatDate(item.date)} {item.handler_name ? `· ${item.handler_name}` : ''}
+                    {formatDate(item.date)}
+                    {item.handler_name ? ` · ${item.handler_name}` : ''}
+                    {isVoided ? ' · Voided' : ''}
                   </Text>
-                  <View style={{ marginTop: 6 }}>
-                    <Badge
-                      label={isVoided ? 'VOIDED' : 'ACTIVE'}
-                      color={isVoided ? Colors.textMuted : Colors.danger}
-                      bg={isVoided ? Colors.bgSubtle : Colors.dangerSoft}
-                    />
-                  </View>
                 </View>
 
-                <View style={{ alignItems: 'flex-end', gap: 8 }}>
+                <View style={{ alignItems: 'flex-end', gap: 6 }}>
                   <Text style={[styles.amount, { color: isVoided ? Colors.textMuted : Colors.danger }]}>
                     {formatGHS(item.amount_ghs)}
                   </Text>
                   {canAct && (
-                    <TouchableOpacity onPress={() => handleVoidOrDelete(item)} hitSlop={8}>
+                    <TouchableOpacity onPress={() => handleVoidOrDelete(item)} style={styles.actionPill} hitSlop={8}>
                       <MaterialIcons
                         name={isVoided ? 'delete-forever' : 'block'}
-                        size={20}
+                        size={14}
                         color={Colors.danger}
                       />
+                      <Text style={styles.actionPillText}>{isVoided ? 'Delete' : 'Void'}</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -201,10 +221,30 @@ export default function ExpensesScreen() {
       />
 
       <SheetModal visible={logVisible} title="Log Business Expense" onClose={() => setLogVisible(false)}>
-        <InputField label="Description" required placeholder="e.g. Fuel, Electricity, Smelting supplies" value={desc} onChangeText={setDesc} />
-        <InputField label="Amount (GHS)" required keyboardType="decimal-pad" placeholder="0.00" suffix="GHS" value={amount} onChangeText={setAmount} />
+        <InputField
+          label="Description"
+          required
+          placeholder="e.g. Fuel, Electricity, Smelting supplies"
+          value={desc}
+          onChangeText={setDesc}
+        />
+        <InputField
+          label="Amount"
+          required
+          keyboardType="decimal-pad"
+          placeholder="0.00"
+          suffix="GHS"
+          value={amount}
+          onChangeText={setAmount}
+        />
         <InputField label="Date (YYYY-MM-DD)" placeholder="YYYY-MM-DD" value={date} onChangeText={setDate} />
-        <AppButton title="Record Expense" icon="receipt-long" variant="danger" loading={submitting} onPress={handleCreate} />
+        <AppButton
+          title="Record Expense"
+          icon="receipt-long"
+          variant="danger"
+          loading={submitting}
+          onPress={handleCreate}
+        />
       </SheetModal>
     </View>
   );
@@ -212,14 +252,43 @@ export default function ExpensesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bgMain },
-  topWrap: { padding: 14, paddingBottom: 8, gap: 10 },
-  kpiRow: { flexDirection: 'row', gap: 8 },
-  kpiCard: { flex: 1, padding: 11 },
-  kpiLabel: { fontSize: 10.5, fontWeight: '700', color: Colors.textMuted, textTransform: 'uppercase' },
-  kpiVal: { fontSize: 14.5, fontWeight: '900', color: Colors.danger, marginTop: 3 },
-  listContent: { padding: 14, paddingTop: 4, gap: 10, paddingBottom: 30 },
-  rowCard: { padding: 14 },
-  desc: { fontSize: 15, fontWeight: '800', color: Colors.textMain },
-  meta: { fontSize: 12, color: Colors.textMuted, marginTop: 3 },
-  amount: { fontSize: 16, fontWeight: '900' },
+  listContent: { padding: 20, gap: 12, paddingBottom: 36 },
+  topWrap: { gap: 14, marginBottom: 4 },
+  kpiRow: { flexDirection: 'row', gap: 10 },
+  kpiCard: { flex: 1, padding: 14 },
+  kpiLabel: { fontFamily: Fonts.medium, fontSize: 11.5, color: Colors.textMuted },
+  kpiVal: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 16,
+    color: Colors.danger,
+    marginTop: 4,
+    fontVariant: ['tabular-nums'],
+  },
+  controlsRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  rowCard: { padding: 16 },
+  rowInner: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  iconTile: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  desc: { fontFamily: Fonts.semi, fontSize: 14.5, color: Colors.textMain, lineHeight: 20 },
+  meta: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textMuted, marginTop: 3 },
+  amount: {
+    fontFamily: Fonts.displaySemi,
+    fontSize: 15,
+    fontVariant: ['tabular-nums'],
+  },
+  actionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.dangerSoft,
+  },
+  actionPillText: { fontFamily: Fonts.semi, fontSize: 11, color: Colors.danger },
 });

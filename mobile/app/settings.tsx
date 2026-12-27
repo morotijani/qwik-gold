@@ -8,7 +8,7 @@ import { api, DEFAULT_API_URL, getDetectedLocalApiUrl } from '../src/lib/api';
 import { calculateRefinedGold } from '../src/lib/goldMath';
 import { formatGHS } from '../src/lib/format';
 import { AppButton, Badge, Card, InputField, SegmentedControl } from '../src/components/UI';
-import { Colors, Radii } from '../src/theme';
+import { Colors, Fonts, Radii } from '../src/theme';
 import { CalculationFormula, SystemSettings } from '../src/types';
 
 export default function SettingsScreen() {
@@ -143,7 +143,12 @@ export default function SettingsScreen() {
   const logoUri = api.resolveAssetUrl(logoPath);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
       <SegmentedControl
         value={tab}
         onChange={setTab}
@@ -157,8 +162,8 @@ export default function SettingsScreen() {
       {tab === 'valuation' && (
         <>
           <Card style={styles.card}>
-            <Text style={styles.cardTitle}>Refined Gold Purity Discount & Formula</Text>
-            <Text style={styles.cardSub}>Select market standard and buyer purity deduction.</Text>
+            <Text style={styles.cardTitle}>Refined Gold Purity Discount</Text>
+            <Text style={styles.cardSub}>Select the calculation standard and buyer purity deduction.</Text>
 
             <TouchableOpacity
               activeOpacity={0.8}
@@ -167,7 +172,7 @@ export default function SettingsScreen() {
               style={[styles.formulaCard, formula === 'mayrocy' && styles.formulaCardActive]}
             >
               <View style={styles.formulaTop}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={styles.formulaTitleRow}>
                   <MaterialIcons
                     name={formula === 'mayrocy' ? 'radio-button-checked' : 'radio-button-unchecked'}
                     size={20}
@@ -175,10 +180,11 @@ export default function SettingsScreen() {
                   />
                   <Text style={styles.formulaName}>Mayrocy Standard</Text>
                 </View>
-                <Badge label="DEFAULT" color={Colors.success} bg={Colors.successSoft} />
+                <Badge label="Default" color={Colors.success} bg={Colors.successSoft} />
               </View>
               <Text style={styles.formulaDesc}>
-                Subtracts discount directly from Purity % (rawPurity − 0.7%), rounds display density to 2dp, and computes Karat & GH₵/lb from adjusted purity.
+                Subtracts discount directly from Purity % (rawPurity − 0.7%), rounds display density to 2dp, and
+                computes Karat & GH₵/lb from adjusted purity.
               </Text>
             </TouchableOpacity>
 
@@ -189,7 +195,7 @@ export default function SettingsScreen() {
               style={[styles.formulaCard, formula === 'nwdgc' && styles.formulaCardActive]}
             >
               <View style={styles.formulaTop}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={styles.formulaTitleRow}>
                   <MaterialIcons
                     name={formula === 'nwdgc' ? 'radio-button-checked' : 'radio-button-unchecked'}
                     size={20}
@@ -197,7 +203,7 @@ export default function SettingsScreen() {
                   />
                   <Text style={styles.formulaName}>NWDGC Legacy</Text>
                 </View>
-                <Badge label="LEGACY" color={Colors.textMuted} bg={Colors.bgSubtle} />
+                <Badge label="Legacy" color={Colors.textMuted} bg={Colors.bgSubtle} />
               </View>
               <Text style={styles.formulaDesc}>
                 Truncates density to 2dp and applies multiplicative discount on raw karat (rawKarat × (1 − 0.7%)).
@@ -205,29 +211,33 @@ export default function SettingsScreen() {
             </TouchableOpacity>
 
             <InputField
-              label="Purity Discount Rate (%)"
+              label="Purity Discount Rate"
               keyboardType="decimal-pad"
               value={discount}
               onChangeText={setDiscount}
               editable={isAdmin}
               suffix="%"
-              containerStyle={{ marginTop: 12 }}
+              containerStyle={{ marginTop: 18 }}
             />
 
             {isAdmin && (
               <>
                 <View style={styles.presetRow}>
-                  {[0, 0.5, 0.7, 1.0].map((v) => (
-                    <TouchableOpacity
-                      key={v}
-                      onPress={() => setDiscount(v.toFixed(2))}
-                      style={[styles.presetBtn, v === 0.7 && { backgroundColor: Colors.successSoft, borderColor: Colors.success }]}
-                    >
-                      <Text style={[styles.presetText, v === 0.7 && { color: Colors.success }]}>
-                        {v === 0.7 ? '★ 0.70%' : `${v.toFixed(2)}%`}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                  {[0, 0.5, 0.7, 1.0].map((v) => {
+                    const isDefault = v === 0.7;
+                    return (
+                      <TouchableOpacity
+                        key={v}
+                        activeOpacity={0.78}
+                        onPress={() => setDiscount(v.toFixed(2))}
+                        style={[styles.presetBtn, isDefault && styles.presetBtnHighlight]}
+                      >
+                        <Text style={[styles.presetText, isDefault && { color: Colors.success }]}>
+                          {isDefault ? '★ 0.70%' : `${v.toFixed(2)}%`}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
 
                 <AppButton
@@ -235,7 +245,7 @@ export default function SettingsScreen() {
                   icon="save"
                   loading={saving}
                   onPress={handleSaveValuation}
-                  style={{ marginTop: 14 }}
+                  style={{ marginTop: 18 }}
                 />
               </>
             )}
@@ -244,22 +254,59 @@ export default function SettingsScreen() {
           {/* Live Sandbox */}
           <Card style={styles.card}>
             <Text style={styles.cardTitle}>Live Calculation Sandbox</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-              <InputField label="Weight (g)" keyboardType="decimal-pad" value={sbGrams} onChangeText={setSbGrams} containerStyle={{ flex: 1 }} />
-              <InputField label="Water" keyboardType="decimal-pad" value={sbVol} onChangeText={setSbVol} containerStyle={{ flex: 1 }} />
-              <InputField label="23kt Price" keyboardType="decimal-pad" value={sbPrice} onChangeText={setSbPrice} containerStyle={{ flex: 1.2 }} />
+            <Text style={styles.cardSub}>Preview payouts before saving valuation changes.</Text>
+
+            <View style={styles.sbInputsRow}>
+              <InputField
+                label="Weight (g)"
+                keyboardType="decimal-pad"
+                value={sbGrams}
+                onChangeText={setSbGrams}
+                containerStyle={{ flex: 1 }}
+              />
+              <InputField
+                label="Water"
+                keyboardType="decimal-pad"
+                value={sbVol}
+                onChangeText={setSbVol}
+                containerStyle={{ flex: 1 }}
+              />
+              <InputField
+                label="23kt Price"
+                keyboardType="decimal-pad"
+                value={sbPrice}
+                onChangeText={setSbPrice}
+                containerStyle={{ flex: 1.25 }}
+              />
             </View>
+
             <View style={styles.sandboxOut}>
-              <Text style={styles.sbLabel}>Payable Amount ({formula === 'mayrocy' ? 'Mayrocy' : 'NWDGC'})</Text>
+              <Text style={styles.sbLabel}>
+                Payable Amount · {formula === 'mayrocy' ? 'Mayrocy Standard' : 'NWDGC Legacy'}
+              </Text>
               <Text style={styles.sbPayout}>{formatGHS(sandbox.totalPayout)}</Text>
               <Text style={styles.sbMeta}>
-                Price/lb: {formatGHS(sandbox.adjustedPricePerPound)} · Without disc: {formatGHS(sandbox.grossPayout)} (-{formatGHS(sandbox.discountSaved)})
+                Price/lb {formatGHS(sandbox.adjustedPricePerPound)} · Without disc {formatGHS(sandbox.grossPayout)} (−
+                {formatGHS(sandbox.discountSaved)})
               </Text>
+
               <View style={styles.sbGrid}>
-                <Text style={styles.sbChip}>Lbs: {sandbox.pounds.toFixed(2)}</Text>
-                <Text style={styles.sbChip}>Den: {sandbox.density.toFixed(2)}</Text>
-                <Text style={styles.sbChip}>Karat: {sandbox.payableKarat.toFixed(2)}k</Text>
-                <Text style={styles.sbChip}>Purity: {sandbox.purityPercent.toFixed(2)}%</Text>
+                <View style={styles.sbStat}>
+                  <Text style={styles.sbStatKey}>Pounds</Text>
+                  <Text style={styles.sbStatVal}>{sandbox.pounds.toFixed(2)}</Text>
+                </View>
+                <View style={styles.sbStat}>
+                  <Text style={styles.sbStatKey}>Density</Text>
+                  <Text style={styles.sbStatVal}>{sandbox.density.toFixed(2)}</Text>
+                </View>
+                <View style={styles.sbStat}>
+                  <Text style={styles.sbStatKey}>Karat</Text>
+                  <Text style={styles.sbStatVal}>{sandbox.payableKarat.toFixed(2)}</Text>
+                </View>
+                <View style={styles.sbStat}>
+                  <Text style={styles.sbStatKey}>Purity</Text>
+                  <Text style={styles.sbStatVal}>{sandbox.purityPercent.toFixed(2)}%</Text>
+                </View>
               </View>
             </View>
           </Card>
@@ -272,15 +319,21 @@ export default function SettingsScreen() {
           <View style={styles.logoRow}>
             <View style={styles.logoBox}>
               {logoUri ? (
-                <Image source={{ uri: logoUri }} style={{ width: 76, height: 76 }} resizeMode="contain" />
+                <Image source={{ uri: logoUri }} style={{ width: 70, height: 70 }} resizeMode="contain" />
               ) : (
                 <MaterialIcons name="diamond" size={32} color={Colors.primary} />
               )}
             </View>
-            <View style={{ flex: 1, gap: 8 }}>
-              <Text style={styles.cardSub}>Appears on Login screen and printable PDF purchase receipts.</Text>
+            <View style={{ flex: 1, gap: 10 }}>
+              <Text style={styles.cardSub}>Appears on the Login screen and printable PDF purchase receipts.</Text>
               {isAdmin && (
-                <AppButton title="Upload Logo" icon="photo-library" compact loading={uploadingLogo} onPress={handlePickLogo} />
+                <AppButton
+                  title="Upload Logo"
+                  icon="photo-library"
+                  compact
+                  loading={uploadingLogo}
+                  onPress={handlePickLogo}
+                />
               )}
             </View>
           </View>
@@ -288,33 +341,63 @@ export default function SettingsScreen() {
           <InputField label="Company Name" required value={companyName} onChangeText={setCompanyName} editable={isAdmin} />
           <InputField label="Tagline" value={tagline} onChangeText={setTagline} editable={isAdmin} />
           <InputField label="Phone Number" value={phone} onChangeText={setPhone} editable={isAdmin} />
-          <InputField label="Email" keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} editable={isAdmin} />
-          <InputField label="Physical Address" multiline value={address} onChangeText={setAddress} editable={isAdmin} />
-          <InputField label="Website URL" autoCapitalize="none" value={website} onChangeText={setWebsite} editable={isAdmin} />
+          <InputField
+            label="Email"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            value={email}
+            onChangeText={setEmail}
+            editable={isAdmin}
+          />
+          <InputField
+            label="Physical Address"
+            multiline
+            value={address}
+            onChangeText={setAddress}
+            editable={isAdmin}
+          />
+          <InputField
+            label="Website URL"
+            autoCapitalize="none"
+            value={website}
+            onChangeText={setWebsite}
+            editable={isAdmin}
+          />
           <InputField label="Base Currency" value={currency} onChangeText={setCurrency} editable={isAdmin} />
           <InputField label="Receipt Footer Note" value={footer} onChangeText={setFooter} editable={isAdmin} />
 
-          {isAdmin && <AppButton title="Save Company Profile" icon="save" loading={saving} onPress={handleSaveCompany} />}
+          {isAdmin && (
+            <AppButton title="Save Company Profile" icon="save" loading={saving} onPress={handleSaveCompany} />
+          )}
         </Card>
       )}
 
       {tab === 'server' && (
         <Card style={styles.card}>
           <Text style={styles.cardTitle}>Backend API Server</Text>
-          <Text style={styles.cardSub}>Switch between the live production PHP server and a local XAMPP LAN instance.</Text>
+          <Text style={styles.cardSub}>
+            Switch between the live production PHP server and a local XAMPP LAN instance.
+          </Text>
+
           <InputField
             label="API Base URL"
             autoCapitalize="none"
             autoCorrect={false}
             value={serverInput}
             onChangeText={setServerInput}
-            containerStyle={{ marginTop: 12 }}
+            containerStyle={{ marginTop: 16 }}
           />
+
           <View style={styles.presetRow}>
-            <TouchableOpacity style={styles.presetBtn} onPress={() => setServerInput(DEFAULT_API_URL)}>
+            <TouchableOpacity
+              activeOpacity={0.78}
+              style={styles.presetBtn}
+              onPress={() => setServerInput(DEFAULT_API_URL)}
+            >
               <Text style={styles.presetText}>Live Production</Text>
             </TouchableOpacity>
             <TouchableOpacity
+              activeOpacity={0.78}
               style={styles.presetBtn}
               onPress={() => setServerInput(detectedLocalUrl || 'http://192.168.1.100/qwik-gold/api')}
             >
@@ -323,7 +406,8 @@ export default function SettingsScreen() {
               </Text>
             </TouchableOpacity>
           </View>
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+
+          <View style={styles.serverBtnRow}>
             <AppButton
               title="Test"
               icon="wifi"
@@ -358,38 +442,112 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bgMain },
-  content: { padding: 16, paddingBottom: 36, gap: 14 },
-  card: { padding: 18 },
-  cardTitle: { fontSize: 16.5, fontWeight: '800', color: Colors.textMain },
-  cardSub: { fontSize: 12.5, color: Colors.textMuted, marginTop: 3 },
+  content: { padding: 20, paddingBottom: 40, gap: 16 },
+  card: { padding: 20 },
+  cardTitle: {
+    fontFamily: Fonts.displaySemi,
+    fontSize: 17,
+    color: Colors.textMain,
+    letterSpacing: -0.3,
+  },
+  cardSub: {
+    fontFamily: Fonts.regular,
+    fontSize: 13,
+    color: Colors.textMuted,
+    marginTop: 4,
+    lineHeight: 19,
+  },
   formulaCard: {
-    marginTop: 12,
-    padding: 13,
+    marginTop: 14,
+    padding: 15,
     borderRadius: Radii.md,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: Colors.border,
     backgroundColor: Colors.bgMain,
   },
   formulaCardActive: { borderColor: Colors.primary, backgroundColor: Colors.primarySoft },
-  formulaTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  formulaName: { fontSize: 14.5, fontWeight: '800', color: Colors.textMain },
-  formulaDesc: { fontSize: 12, color: Colors.textMuted, lineHeight: 17, paddingLeft: 28 },
+  formulaTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  formulaTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  formulaName: { fontFamily: Fonts.semi, fontSize: 14.5, color: Colors.textMain },
+  formulaDesc: {
+    fontFamily: Fonts.regular,
+    fontSize: 12.5,
+    color: Colors.textSecondary,
+    lineHeight: 18,
+    paddingLeft: 28,
+  },
   presetRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   presetBtn: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
     borderRadius: Radii.pill,
     borderWidth: 1,
     borderColor: Colors.border,
     backgroundColor: Colors.white,
   },
-  presetText: { fontSize: 12, fontWeight: '700', color: Colors.textMain },
-  sandboxOut: { backgroundColor: Colors.bgMain, borderRadius: Radii.md, padding: 14, alignItems: 'center', borderWidth: 1, borderColor: Colors.border },
-  sbLabel: { fontSize: 11.5, fontWeight: '800', color: Colors.textMuted, textTransform: 'uppercase' },
-  sbPayout: { fontSize: 26, fontWeight: '900', color: Colors.danger, marginVertical: 4 },
-  sbMeta: { fontSize: 11.5, color: Colors.textSecondary, textAlign: 'center', marginBottom: 10 },
-  sbGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
-  sbChip: { backgroundColor: Colors.white, paddingHorizontal: 10, paddingVertical: 5, borderRadius: Radii.sm, fontSize: 12, fontWeight: '700', color: Colors.textMain },
-  logoRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginVertical: 14 },
-  logoBox: { width: 88, height: 88, borderRadius: 16, backgroundColor: Colors.bgMain, borderWidth: 1.5, borderStyle: 'dashed', borderColor: Colors.border, alignItems: 'center', justifyContent: 'center' },
+  presetBtnHighlight: {
+    backgroundColor: Colors.successSoft,
+    borderColor: '#A7F3D0',
+  },
+  presetText: { fontFamily: Fonts.semi, fontSize: 12.5, color: Colors.textMain },
+  sbInputsRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  sandboxOut: {
+    backgroundColor: Colors.goldCardBg,
+    borderRadius: Radii.lg,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: Colors.goldBorder,
+  },
+  sbLabel: { fontFamily: Fonts.semi, fontSize: 12.5, color: Colors.gold },
+  sbPayout: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 28,
+    color: Colors.textMain,
+    letterSpacing: -0.6,
+    marginVertical: 5,
+    fontVariant: ['tabular-nums'],
+  },
+  sbMeta: {
+    fontFamily: Fonts.medium,
+    fontSize: 12,
+    color: Colors.textSecondary,
+    lineHeight: 18,
+    marginBottom: 14,
+    fontVariant: ['tabular-nums'],
+  },
+  sbGrid: { flexDirection: 'row', gap: 8 },
+  sbStat: {
+    flex: 1,
+    backgroundColor: Colors.white,
+    paddingVertical: 9,
+    paddingHorizontal: 8,
+    borderRadius: Radii.sm,
+    alignItems: 'center',
+  },
+  sbStatKey: { fontFamily: Fonts.regular, fontSize: 11, color: Colors.textMuted },
+  sbStatVal: {
+    fontFamily: Fonts.displaySemi,
+    fontSize: 13.5,
+    color: Colors.textMain,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  logoRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginVertical: 16 },
+  logoBox: {
+    width: 84,
+    height: 84,
+    borderRadius: 18,
+    backgroundColor: Colors.bgMain,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: Colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  serverBtnRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
 });

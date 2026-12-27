@@ -4,17 +4,39 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useFonts } from 'expo-font';
+import {
+  Outfit_500Medium,
+  Outfit_600SemiBold,
+  Outfit_700Bold,
+} from '@expo-google-fonts/outfit';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import { AppProvider, useApp } from '../src/context/AppContext';
 import { LoadingView, ToastBanner } from '../src/components/UI';
-import { Colors } from '../src/theme';
+import { Colors, Fonts } from '../src/theme';
 
 function RootNavigator() {
   const { isReady, user, toast } = useApp();
   const segments = useSegments();
   const router = useRouter();
 
+  const [fontsLoaded] = useFonts({
+    Outfit_500Medium,
+    Outfit_600SemiBold,
+    Outfit_700Bold,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+  });
+
   useEffect(() => {
-    if (!isReady) return;
+    if (!isReady || !fontsLoaded) return;
     const inLogin = segments[0] === 'login';
 
     if (!user && !inLogin) {
@@ -26,12 +48,12 @@ function RootNavigator() {
         router.replace('/(tabs)');
       }
     }
-  }, [isReady, user, segments, router]);
+  }, [isReady, fontsLoaded, user, segments, router]);
 
-  if (!isReady) {
+  if (!isReady || !fontsLoaded) {
     return (
       <View style={{ flex: 1, backgroundColor: Colors.bgMain }}>
-        <LoadingView label="Starting Qwik Gold..." />
+        <LoadingView label="Loading Qwik Gold..." />
       </View>
     );
   }
@@ -43,7 +65,12 @@ function RootNavigator() {
         screenOptions={{
           headerStyle: { backgroundColor: Colors.bgPanel },
           headerTintColor: Colors.textMain,
-          headerTitleStyle: { fontWeight: '800', fontSize: 17 },
+          headerTitleStyle: {
+            fontFamily: Fonts.displaySemi,
+            fontSize: 18,
+            color: Colors.textMain,
+          },
+          headerBackTitle: 'Back',
           headerShadowVisible: false,
           contentStyle: { backgroundColor: Colors.bgMain },
         }}
@@ -53,13 +80,13 @@ function RootNavigator() {
         <Stack.Screen name="customer/[id]" options={{ title: 'Customer Profile' }} />
         <Stack.Screen name="loan/[id]" options={{ title: 'Loan Details' }} />
         <Stack.Screen name="keepers" options={{ title: 'Keepers Vault' }} />
-        <Stack.Screen name="loans" options={{ title: 'Loans Management' }} />
-        <Stack.Screen name="ledger" options={{ title: 'Capital Ledger & Vault' }} />
-        <Stack.Screen name="transactions" options={{ title: 'Transactions History' }} />
+        <Stack.Screen name="loans" options={{ title: 'Loans' }} />
+        <Stack.Screen name="ledger" options={{ title: 'Vault & Market Sales' }} />
+        <Stack.Screen name="transactions" options={{ title: 'Cash Ledger' }} />
         <Stack.Screen name="expenses" options={{ title: 'Expenditures' }} />
-        <Stack.Screen name="users" options={{ title: 'System Admins & Staff' }} />
-        <Stack.Screen name="audit" options={{ title: 'Global Audit Trail' }} />
-        <Stack.Screen name="settings" options={{ title: 'System Settings' }} />
+        <Stack.Screen name="users" options={{ title: 'Team & Admins' }} />
+        <Stack.Screen name="audit" options={{ title: 'Audit Trail' }} />
+        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         <Stack.Screen name="profile" options={{ title: 'My Profile' }} />
         <Stack.Screen name="help" options={{ title: 'Help & Formulas' }} />
       </Stack>

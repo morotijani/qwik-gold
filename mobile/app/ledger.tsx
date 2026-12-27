@@ -2,22 +2,21 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useApp } from '../src/context/AppContext';
 import { api } from '../src/lib/api';
 import { calculateRefinedGold } from '../src/lib/goldMath';
 import { formatDateTime, formatGHS, formatNum } from '../src/lib/format';
 import {
   AppButton,
-  Badge,
   Card,
   EmptyState,
   InputField,
   LoadingView,
   SectionTitle,
-  SegmentedControl,
   SheetModal,
 } from '../src/components/UI';
-import { Colors, Radii } from '../src/theme';
+import { Colors, Fonts, Radii, Shadows } from '../src/theme';
 import { GoldType, MarketSaleItem } from '../src/types';
 
 interface VaultStats {
@@ -38,7 +37,6 @@ export default function LedgerVaultScreen() {
   const [sales, setSales] = useState<MarketSaleItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
-  // Simulate & Sell / Convert Modal
   const [simVisible, setSimVisible] = useState(false);
   const [simSource, setSimSource] = useState<'office_vault' | 'on_hold'>('office_vault');
   const [simType, setSimType] = useState<GoldType>('refined');
@@ -50,7 +48,6 @@ export default function LedgerVaultScreen() {
   const [localPrice, setLocalPrice] = useState('');
   const [saleNotes, setSaleNotes] = useState('');
 
-  // Sale Details Modal
   const [detailSale, setDetailSale] = useState<MarketSaleItem | null>(null);
 
   const loadData = useCallback(async (isRefresh = false) => {
@@ -221,44 +218,65 @@ export default function LedgerVaultScreen() {
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} tintColor={Colors.primary} />}
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} tintColor={Colors.primary} />
+      }
     >
-      {/* Liquidity Banner */}
-      <Card style={styles.banner}>
-        <Text style={styles.kpiLabel}>Office Capital Liquidity</Text>
-        <Text style={styles.bannerVal}>{formatGHS(stats.total_capital_ghs)}</Text>
-      </Card>
+      {/* Signature Dark Liquidity Hero */}
+      <View style={styles.heroCard}>
+        <Text style={styles.heroLabel}>Office Capital Liquidity</Text>
+        <Text style={styles.heroVal}>{formatGHS(stats.total_capital_ghs)}</Text>
+        {stats.current_local_price_ghs > 0 ? (
+          <Text style={styles.heroMeta}>
+            Market Benchmark · {formatGHS(stats.current_local_price_ghs)} / lb
+          </Text>
+        ) : null}
+      </View>
 
       {/* Office Vault Section */}
       <SectionTitle
-        title="Office Vault (Active)"
+        title="Office Vault"
+        subtitle="Active company-owned stock"
         right={
           stats.gold_balls.grams + stats.refined_gold.grams > 0 ? (
-            <AppButton title="Hold All" icon="pause-circle-outline" variant="outline" compact onPress={handleMoveToHold} />
+            <AppButton
+              title="Hold All"
+              icon="pause-circle-outline"
+              variant="outline"
+              compact
+              onPress={handleMoveToHold}
+            />
           ) : null
         }
       />
       <View style={styles.twoCol}>
-        <Card style={{ flex: 1, padding: 14 }}>
-          <Badge label="REFINED" color={Colors.primary} bg={Colors.primarySoft} />
+        <Card style={styles.vaultCard}>
+          <View style={[styles.vaultIcon, { backgroundColor: Colors.primarySoft }]}>
+            <MaterialIcons name="auto-awesome" size={18} color={Colors.primary} />
+          </View>
+          <Text style={styles.vaultLabel}>Refined Gold</Text>
           <Text style={styles.vaultGrams}>{formatNum(stats.refined_gold.grams)} g</Text>
-          <Text style={styles.vaultSub}>Vol: {formatNum(stats.refined_gold.volume, 4)}</Text>
-          {isAdmin && <Text style={styles.vaultSub}>Cost: {formatGHS(stats.refined_gold.guessed_value, 0)}</Text>}
+          <Text style={styles.vaultSub}>Vol {formatNum(stats.refined_gold.volume, 4)}</Text>
+          {isAdmin && <Text style={styles.vaultSub}>Cost {formatGHS(stats.refined_gold.guessed_value, 0)}</Text>}
           <AppButton
             title="Sell"
             icon="sell"
             compact
             disabled={(stats.refined_gold.grams || 0) <= 0}
             onPress={() => openSimulate('office_vault', 'refined')}
-            style={{ marginTop: 10 }}
+            style={{ marginTop: 14 }}
           />
         </Card>
 
-        <Card style={{ flex: 1, padding: 14 }}>
-          <Badge label="GOLD BALLS" color={Colors.gold} bg={Colors.warningSoft} />
+        <Card style={styles.vaultCard}>
+          <View style={[styles.vaultIcon, { backgroundColor: Colors.goldSoft }]}>
+            <MaterialIcons name="lens" size={18} color={Colors.goldBright} />
+          </View>
+          <Text style={styles.vaultLabel}>Gold Balls</Text>
           <Text style={styles.vaultGrams}>{formatNum(stats.gold_balls.grams)} g</Text>
-          <Text style={styles.vaultSub}>Blades: {formatNum(stats.gold_balls.total_balls_blades)}</Text>
-          {isAdmin && <Text style={styles.vaultSub}>Cost: {formatGHS(stats.gold_balls.guessed_value, 0)}</Text>}
+          <Text style={styles.vaultSub}>Blades {formatNum(stats.gold_balls.total_balls_blades)}</Text>
+          {isAdmin && <Text style={styles.vaultSub}>Cost {formatGHS(stats.gold_balls.guessed_value, 0)}</Text>}
           <AppButton
             title="Convert"
             icon="local-fire-department"
@@ -266,14 +284,15 @@ export default function LedgerVaultScreen() {
             compact
             disabled={(stats.gold_balls.grams || 0) <= 0}
             onPress={() => openSimulate('office_vault', 'balls')}
-            style={{ marginTop: 10 }}
+            style={{ marginTop: 14 }}
           />
         </Card>
       </View>
 
       {/* On-Hold Vault Section */}
       <SectionTitle
-        title="On-Hold Vault"
+        title="On-Hold Queue"
+        subtitle="Reserved stock awaiting action"
         right={
           stats.hold_gold_balls.grams + stats.hold_refined_gold.grams > 0 ? (
             <AppButton title="Return All" icon="undo" variant="outline" compact onPress={handleReturnToVault} />
@@ -281,8 +300,8 @@ export default function LedgerVaultScreen() {
         }
       />
       <View style={styles.twoCol}>
-        <Card style={{ flex: 1, padding: 14 }}>
-          <Text style={styles.kpiLabel}>Hold Refined</Text>
+        <Card style={styles.vaultCard}>
+          <Text style={styles.vaultLabel}>Hold Refined</Text>
           <Text style={styles.vaultGrams}>{formatNum(stats.hold_refined_gold.grams)} g</Text>
           <AppButton
             title="Sell Hold"
@@ -290,12 +309,12 @@ export default function LedgerVaultScreen() {
             variant="outline"
             disabled={(stats.hold_refined_gold.grams || 0) <= 0}
             onPress={() => openSimulate('on_hold', 'refined')}
-            style={{ marginTop: 10 }}
+            style={{ marginTop: 12 }}
           />
         </Card>
 
-        <Card style={{ flex: 1, padding: 14 }}>
-          <Text style={styles.kpiLabel}>Hold Balls</Text>
+        <Card style={styles.vaultCard}>
+          <Text style={styles.vaultLabel}>Hold Balls</Text>
           <Text style={styles.vaultGrams}>{formatNum(stats.hold_gold_balls.grams)} g</Text>
           <AppButton
             title="Convert Hold"
@@ -303,7 +322,7 @@ export default function LedgerVaultScreen() {
             variant="outline"
             disabled={(stats.hold_gold_balls.grams || 0) <= 0}
             onPress={() => openSimulate('on_hold', 'balls')}
-            style={{ marginTop: 10 }}
+            style={{ marginTop: 12 }}
           />
         </Card>
       </View>
@@ -316,33 +335,53 @@ export default function LedgerVaultScreen() {
         ) : (
           sales.map((sale, idx) => {
             const cash = Number(sale.actual_cash ?? sale.estimated_cash) || 0;
-            const profit = sale.net_profit_ghs !== null && sale.net_profit_ghs !== undefined ? Number(sale.net_profit_ghs) : null;
+            const profit =
+              sale.net_profit_ghs !== null && sale.net_profit_ghs !== undefined ? Number(sale.net_profit_ghs) : null;
+            const isCompleted = sale.status === 'completed';
             return (
               <TouchableOpacity
                 key={sale.id}
+                activeOpacity={0.72}
                 onPress={() => setDetailSale(sale)}
                 style={[styles.saleRow, idx < sales.length - 1 && styles.divider]}
               >
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={styles.saleUid}>{sale.sale_uid || `SALE-${sale.id}`}</Text>
-                    <Badge
-                      label={sale.status.toUpperCase()}
-                      color={sale.status === 'completed' ? Colors.success : Colors.warning}
-                      bg={sale.status === 'completed' ? Colors.successSoft : Colors.warningSoft}
-                    />
-                  </View>
-                  <Text style={styles.saleSub}>
-                    {sale.gold_type.toUpperCase()} · {formatNum(sale.actual_grams_market || sale.total_grams)} g
-                  </Text>
-                  <Text style={styles.saleDate}>{formatDateTime(sale.created_at)}</Text>
+                <View
+                  style={[
+                    styles.saleIcon,
+                    { backgroundColor: isCompleted ? Colors.successSoft : Colors.goldSoft },
+                  ]}
+                >
+                  <MaterialIcons
+                    name={isCompleted ? 'storefront' : 'schedule'}
+                    size={18}
+                    color={isCompleted ? Colors.success : Colors.goldBright}
+                  />
                 </View>
+
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.saleUid} numberOfLines={1}>
+                    {sale.sale_uid || `SALE-${sale.id}`} · {sale.gold_type === 'refined' ? 'Refined' : 'Balls'}
+                  </Text>
+                  <Text style={styles.saleSub}>
+                    {formatNum(sale.actual_grams_market || sale.total_grams)} g · {formatDateTime(sale.created_at)}
+                  </Text>
+                </View>
+
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text style={styles.saleCash}>{formatGHS(cash, 0)}</Text>
-                  {isAdmin && profit !== null && (
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: profit >= 0 ? Colors.success : Colors.danger }}>
+                  {isAdmin && profit !== null ? (
+                    <Text
+                      style={[
+                        styles.saleProfit,
+                        { color: profit >= 0 ? Colors.success : Colors.danger },
+                      ]}
+                    >
                       {profit >= 0 ? '+' : ''}
                       {formatGHS(profit, 0)}
+                    </Text>
+                  ) : (
+                    <Text style={[styles.saleProfit, { color: isCompleted ? Colors.success : Colors.goldBright }]}>
+                      {isCompleted ? 'Completed' : 'Pending'}
                     </Text>
                   )}
                 </View>
@@ -388,7 +427,14 @@ export default function LedgerVaultScreen() {
             />
           </>
         ) : (
-          <InputField label="Refined Water Volume" required keyboardType="decimal-pad" value={estVolume} onChangeText={setEstVolume} suffix="v" />
+          <InputField
+            label="Refined Water Volume"
+            required
+            keyboardType="decimal-pad"
+            value={estVolume}
+            onChangeText={setEstVolume}
+            suffix="v"
+          />
         )}
 
         <InputField
@@ -418,18 +464,23 @@ export default function LedgerVaultScreen() {
             </Text>
           </View>
           {simCalc.density > 19.32 && (
-            <Text style={{ fontSize: 11.5, fontWeight: '700', color: Colors.warning, marginTop: 4 }}>
-              Note: Density &gt; 19.26 (volume very small for grams) — Karat capped at 24kt max.
+            <Text style={styles.densityNote}>
+              Density exceeds 19.26 (volume very small for grams) — Karat capped at 24kt max.
             </Text>
           )}
-          <View style={[styles.previewRow, { marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: Colors.border }]}>
-            <Text style={[styles.previewKey, { fontWeight: '800', color: Colors.textMain }]}>Est. Total Cash</Text>
-            <Text style={{ fontSize: 19, fontWeight: '900', color: Colors.primary }}>{formatGHS(simCalc.totalPayout, 0)}</Text>
+          <View style={styles.previewTotalRow}>
+            <Text style={styles.previewTotalLabel}>Est. Total Cash</Text>
+            <Text style={styles.previewTotalVal}>{formatGHS(simCalc.totalPayout, 0)}</Text>
           </View>
           {isAdmin && (
             <View style={styles.previewRow}>
               <Text style={styles.previewKey}>Est. Profit (vs {formatGHS(currentCostBasis, 0)} cost)</Text>
-              <Text style={{ fontSize: 15, fontWeight: '800', color: estProfit >= 0 ? Colors.success : Colors.danger }}>
+              <Text
+                style={[
+                  styles.previewProfit,
+                  { color: estProfit >= 0 ? Colors.success : Colors.danger },
+                ]}
+              >
                 {estProfit >= 0 ? '+' : ''}
                 {formatGHS(estProfit, 2)}
               </Text>
@@ -447,9 +498,13 @@ export default function LedgerVaultScreen() {
       </SheetModal>
 
       {/* SALE DETAILS MODAL */}
-      <SheetModal visible={!!detailSale} title={detailSale?.sale_uid || 'Sale Details'} onClose={() => setDetailSale(null)}>
+      <SheetModal
+        visible={!!detailSale}
+        title={detailSale?.sale_uid || 'Sale Details'}
+        onClose={() => setDetailSale(null)}
+      >
         {detailSale && (
-          <View style={{ gap: 8 }}>
+          <View style={{ gap: 12 }}>
             <View style={styles.previewBox}>
               <View style={styles.previewRow}>
                 <Text style={styles.previewKey}>Type / Status</Text>
@@ -458,8 +513,10 @@ export default function LedgerVaultScreen() {
                 </Text>
               </View>
               <View style={styles.previewRow}>
-                <Text style={styles.previewKey}>Grams</Text>
-                <Text style={styles.previewVal}>{formatNum(detailSale.actual_grams_market || detailSale.total_grams, 4)} g</Text>
+                <Text style={styles.previewKey}>Weight</Text>
+                <Text style={styles.previewVal}>
+                  {formatNum(detailSale.actual_grams_market || detailSale.total_grams, 4)} g
+                </Text>
               </View>
               <View style={styles.previewRow}>
                 <Text style={styles.previewKey}>Revenue</Text>
@@ -476,7 +533,12 @@ export default function LedgerVaultScreen() {
               {isAdmin && detailSale.net_profit_ghs !== null && detailSale.net_profit_ghs !== undefined && (
                 <View style={styles.previewRow}>
                   <Text style={styles.previewKey}>Net Profit</Text>
-                  <Text style={[styles.previewVal, { color: Number(detailSale.net_profit_ghs) >= 0 ? Colors.success : Colors.danger }]}>
+                  <Text
+                    style={[
+                      styles.previewVal,
+                      { color: Number(detailSale.net_profit_ghs) >= 0 ? Colors.success : Colors.danger },
+                    ]}
+                  >
                     {formatGHS(detailSale.net_profit_ghs)}
                   </Text>
                 </View>
@@ -505,21 +567,129 @@ export default function LedgerVaultScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bgMain },
-  content: { padding: 16, paddingBottom: 36, gap: 14 },
-  banner: { padding: 18, alignItems: 'center' },
-  kpiLabel: { fontSize: 11.5, fontWeight: '700', color: Colors.textMuted, textTransform: 'uppercase' },
-  bannerVal: { fontSize: 26, fontWeight: '900', color: Colors.success, marginTop: 4 },
-  twoCol: { flexDirection: 'row', gap: 10 },
-  vaultGrams: { fontSize: 20, fontWeight: '900', color: Colors.textMain, marginTop: 8 },
-  vaultSub: { fontSize: 12, color: Colors.textMuted, marginTop: 2 },
-  saleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14, gap: 10 },
-  divider: { borderBottomWidth: 1, borderBottomColor: Colors.borderLight },
-  saleUid: { fontSize: 13.5, fontWeight: '800', color: Colors.textMain, fontFamily: 'monospace' },
-  saleSub: { fontSize: 12.5, fontWeight: '600', color: Colors.textSecondary, marginTop: 4 },
-  saleDate: { fontSize: 11.5, color: Colors.textLight, marginTop: 2 },
-  saleCash: { fontSize: 15, fontWeight: '900', color: Colors.textMain },
-  previewBox: { backgroundColor: Colors.bgMain, borderRadius: Radii.md, padding: 14, borderWidth: 1, borderColor: Colors.border, marginBottom: 14, gap: 4 },
-  previewRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 2 },
-  previewKey: { fontSize: 12.5, color: Colors.textMuted, fontWeight: '600' },
-  previewVal: { fontSize: 13.5, color: Colors.textMain, fontWeight: '700' },
+  content: { padding: 20, paddingBottom: 40, gap: 16 },
+  heroCard: {
+    backgroundColor: Colors.bgDark,
+    borderRadius: Radii.xl,
+    padding: 22,
+    ...Shadows.elevated,
+  },
+  heroLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.65)',
+  },
+  heroVal: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 30,
+    color: Colors.white,
+    letterSpacing: -0.7,
+    marginTop: 5,
+    fontVariant: ['tabular-nums'],
+  },
+  heroMeta: {
+    fontFamily: Fonts.regular,
+    fontSize: 12.5,
+    color: 'rgba(255,255,255,0.55)',
+    marginTop: 6,
+    fontVariant: ['tabular-nums'],
+  },
+  twoCol: { flexDirection: 'row', gap: 12 },
+  vaultCard: { flex: 1, padding: 16 },
+  vaultIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  vaultLabel: { fontFamily: Fonts.medium, fontSize: 12.5, color: Colors.textMuted },
+  vaultGrams: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 21,
+    color: Colors.textMain,
+    marginTop: 3,
+    fontVariant: ['tabular-nums'],
+  },
+  vaultSub: {
+    fontFamily: Fonts.regular,
+    fontSize: 12,
+    color: Colors.textMuted,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  saleRow: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12 },
+  divider: { borderBottomWidth: 1, borderBottomColor: Colors.divider },
+  saleIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saleUid: { fontFamily: Fonts.semi, fontSize: 14, color: Colors.textMain },
+  saleSub: {
+    fontFamily: Fonts.regular,
+    fontSize: 12,
+    color: Colors.textMuted,
+    marginTop: 3,
+    fontVariant: ['tabular-nums'],
+  },
+  saleCash: {
+    fontFamily: Fonts.displaySemi,
+    fontSize: 15,
+    color: Colors.textMain,
+    fontVariant: ['tabular-nums'],
+  },
+  saleProfit: {
+    fontFamily: Fonts.semi,
+    fontSize: 12,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  previewBox: {
+    backgroundColor: Colors.bgMain,
+    borderRadius: Radii.lg,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    marginBottom: 16,
+    gap: 8,
+  },
+  previewRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  previewKey: { fontFamily: Fonts.medium, fontSize: 13, color: Colors.textMuted },
+  previewVal: {
+    fontFamily: Fonts.displaySemi,
+    fontSize: 14,
+    color: Colors.textMain,
+    fontVariant: ['tabular-nums'],
+  },
+  densityNote: {
+    fontFamily: Fonts.medium,
+    fontSize: 12,
+    color: Colors.gold,
+    lineHeight: 17,
+  },
+  previewTotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 4,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
+  previewTotalLabel: { fontFamily: Fonts.semi, fontSize: 14, color: Colors.textMain },
+  previewTotalVal: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 20,
+    color: Colors.primary,
+    fontVariant: ['tabular-nums'],
+  },
+  previewProfit: {
+    fontFamily: Fonts.displaySemi,
+    fontSize: 14.5,
+    fontVariant: ['tabular-nums'],
+  },
 });

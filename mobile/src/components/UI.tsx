@@ -1,5 +1,5 @@
 // src/components/UI.tsx
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -17,13 +17,21 @@ import {
   ViewStyle,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { Colors, Radii, Shadows } from '../theme';
+import { Colors, Fonts, Radii, Shadows } from '../theme';
 
 export function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
-export function SectionTitle({ title, subtitle, right }: { title: string; subtitle?: string; right?: React.ReactNode }) {
+export function SectionTitle({
+  title,
+  subtitle,
+  right,
+}: {
+  title: string;
+  subtitle?: string;
+  right?: React.ReactNode;
+}) {
   return (
     <View style={styles.sectionHeader}>
       <View style={{ flex: 1 }}>
@@ -68,7 +76,7 @@ export function AppButton({
 }: {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'outline' | 'danger' | 'success' | 'warning' | 'ghost';
+  variant?: 'primary' | 'outline' | 'danger' | 'success' | 'warning' | 'ghost' | 'dark';
   icon?: keyof typeof MaterialIcons.glyphMap;
   loading?: boolean;
   disabled?: boolean;
@@ -77,16 +85,17 @@ export function AppButton({
 }) {
   const palette = {
     primary: { bg: Colors.primary, fg: Colors.white, border: Colors.primary },
+    dark: { bg: Colors.bgDark, fg: Colors.white, border: Colors.bgDark },
     success: { bg: Colors.success, fg: Colors.white, border: Colors.success },
     danger: { bg: Colors.danger, fg: Colors.white, border: Colors.danger },
-    warning: { bg: Colors.warning, fg: Colors.white, border: Colors.warning },
+    warning: { bg: Colors.goldBright, fg: Colors.white, border: Colors.goldBright },
     outline: { bg: Colors.white, fg: Colors.textMain, border: Colors.border },
-    ghost: { bg: 'transparent', fg: Colors.primary, border: 'transparent' },
+    ghost: { bg: Colors.bgSubtle, fg: Colors.textMain, border: 'transparent' },
   }[variant];
 
   return (
     <TouchableOpacity
-      activeOpacity={0.78}
+      activeOpacity={0.76}
       disabled={disabled || loading}
       onPress={onPress}
       style={[
@@ -95,7 +104,7 @@ export function AppButton({
         {
           backgroundColor: palette.bg,
           borderColor: palette.border,
-          opacity: disabled || loading ? 0.55 : 1,
+          opacity: disabled || loading ? 0.5 : 1,
         },
         style,
       ]}
@@ -105,7 +114,9 @@ export function AppButton({
       ) : (
         <>
           {icon ? <MaterialIcons name={icon} size={compact ? 16 : 18} color={palette.fg} /> : null}
-          <Text style={[styles.buttonText, compact && styles.buttonTextCompact, { color: palette.fg }]}>{title}</Text>
+          <Text style={[styles.buttonText, compact && styles.buttonTextCompact, { color: palette.fg }]}>
+            {title}
+          </Text>
         </>
       )}
     </TouchableOpacity>
@@ -118,6 +129,8 @@ export function InputField({
   suffix,
   style,
   containerStyle,
+  onFocus,
+  onBlur,
   ...props
 }: TextInputProps & {
   label: string;
@@ -125,20 +138,60 @@ export function InputField({
   suffix?: string;
   containerStyle?: StyleProp<ViewStyle>;
 }) {
+  const [focused, setFocused] = useState(false);
+
   return (
     <View style={[styles.inputGroup, containerStyle]}>
       <Text style={styles.inputLabel}>
         {label}
         {required ? <Text style={{ color: Colors.danger }}> *</Text> : null}
       </Text>
-      <View style={styles.inputRow}>
+      <View style={[styles.inputRow, focused && styles.inputRowFocused]}>
         <TextInput
           placeholderTextColor={Colors.textLight}
-          style={[styles.input, props.multiline && { minHeight: 74, textAlignVertical: 'top' }, style]}
+          style={[styles.input, props.multiline && { minHeight: 82, textAlignVertical: 'top' }, style]}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
           {...props}
         />
         {suffix ? <Text style={styles.inputSuffix}>{suffix}</Text> : null}
       </View>
+    </View>
+  );
+}
+
+export function SearchBar({
+  value,
+  onChangeText,
+  placeholder = 'Search...',
+  style,
+}: {
+  value: string;
+  onChangeText: (v: string) => void;
+  placeholder?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={[styles.searchBox, style]}>
+      <MaterialIcons name="search" size={19} color={Colors.textLight} />
+      <TextInput
+        style={styles.searchInput}
+        placeholder={placeholder}
+        placeholderTextColor={Colors.textLight}
+        value={value}
+        onChangeText={onChangeText}
+      />
+      {value.length > 0 ? (
+        <TouchableOpacity onPress={() => onChangeText('')} hitSlop={8}>
+          <MaterialIcons name="cancel" size={17} color={Colors.textLight} />
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 }
@@ -161,7 +214,7 @@ export function SegmentedControl<T extends string>({
         return (
           <TouchableOpacity
             key={opt.value}
-            activeOpacity={0.8}
+            activeOpacity={0.82}
             onPress={() => onChange(opt.value)}
             style={[styles.segmentedItem, active && styles.segmentedItemActive]}
           >
@@ -169,8 +222,8 @@ export function SegmentedControl<T extends string>({
               <MaterialIcons
                 name={opt.icon}
                 size={15}
-                color={active ? Colors.primary : Colors.textMuted}
-                style={{ marginRight: 5 }}
+                color={active ? Colors.textMain : Colors.textMuted}
+                style={{ marginRight: 6 }}
               />
             ) : null}
             <Text style={[styles.segmentedText, active && styles.segmentedTextActive]} numberOfLines={1}>
@@ -195,7 +248,7 @@ export function EmptyState({
   return (
     <View style={styles.emptyState}>
       <View style={styles.emptyIconWrap}>
-        <MaterialIcons name={icon} size={32} color={Colors.textLight} />
+        <MaterialIcons name={icon} size={28} color={Colors.textLight} />
       </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       {subtitle ? <Text style={styles.emptySubtitle}>{subtitle}</Text> : null}
@@ -231,12 +284,15 @@ export function SheetModal({
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={styles.modalSheet}>
+          <View style={styles.dragHandleWrap}>
+            <View style={styles.dragHandle} />
+          </View>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle} numberOfLines={1}>
               {title}
             </Text>
             <TouchableOpacity onPress={onClose} style={styles.modalCloseBtn} hitSlop={10}>
-              <MaterialIcons name="close" size={22} color={Colors.textSecondary} />
+              <MaterialIcons name="close" size={20} color={Colors.textSecondary} />
             </TouchableOpacity>
           </View>
           <ScrollView
@@ -259,9 +315,9 @@ export function ToastBanner({
 }) {
   if (!toast) return null;
   const palette = {
-    success: { bg: '#059669', icon: 'check-circle' as const },
-    error: { bg: '#DC2626', icon: 'error' as const },
-    info: { bg: '#1E293B', icon: 'info' as const },
+    success: { bg: '#065F46', icon: 'check-circle' as const },
+    error: { bg: '#9F1239', icon: 'error-outline' as const },
+    info: { bg: '#0F172A', icon: 'info-outline' as const },
   }[toast.type];
 
   return (
@@ -276,7 +332,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.bgPanel,
     borderRadius: Radii.lg,
-    padding: 16,
+    padding: 18,
     borderWidth: 1,
     borderColor: Colors.borderLight,
     ...Shadows.card,
@@ -285,16 +341,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
-    gap: 10,
+    marginTop: 6,
+    marginBottom: 10,
+    gap: 12,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontFamily: Fonts.displaySemi,
+    fontSize: 17,
     color: Colors.textMain,
-    letterSpacing: -0.2,
+    letterSpacing: -0.3,
   },
   sectionSubtitle: {
+    fontFamily: Fonts.regular,
     fontSize: 12.5,
     color: Colors.textMuted,
     marginTop: 2,
@@ -302,74 +360,96 @@ const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: Radii.pill,
     alignSelf: 'flex-start',
   },
   badgeText: {
+    fontFamily: Fonts.semi,
     fontSize: 11.5,
-    fontWeight: '700',
   },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
-    paddingVertical: 12,
-    paddingHorizontal: 18,
-    borderRadius: Radii.pill,
-    borderWidth: 1.5,
+    gap: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderRadius: Radii.md,
+    borderWidth: 1,
   },
   buttonCompact: {
-    paddingVertical: 8,
-    paddingHorizontal: 13,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    borderRadius: Radii.sm,
   },
   buttonText: {
+    fontFamily: Fonts.semi,
     fontSize: 14.5,
-    fontWeight: '700',
   },
   buttonTextCompact: {
     fontSize: 13,
   },
   inputGroup: {
-    marginBottom: 14,
+    marginBottom: 16,
   },
   inputLabel: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontFamily: Fonts.semi,
+    fontSize: 13,
     color: Colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-    marginBottom: 6,
+    marginBottom: 7,
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: Colors.border,
     borderRadius: Radii.md,
-    backgroundColor: '#FAFAFA',
-    paddingHorizontal: 12,
+    backgroundColor: '#F8FAFC',
+    paddingHorizontal: 14,
+  },
+  inputRowFocused: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.white,
   },
   input: {
     flex: 1,
-    paddingVertical: Platform.OS === 'ios' ? 12 : 9,
+    fontFamily: Fonts.medium,
+    paddingVertical: Platform.OS === 'ios' ? 13 : 10,
     fontSize: 15,
     color: Colors.textMain,
-    fontWeight: '600',
   },
   inputSuffix: {
+    fontFamily: Fonts.semi,
     fontSize: 13,
-    fontWeight: '700',
     color: Colors.textMuted,
     marginLeft: 8,
   },
+  searchBox: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.white,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    paddingHorizontal: 14,
+    gap: 8,
+    ...Shadows.card,
+  },
+  searchInput: {
+    flex: 1,
+    fontFamily: Fonts.regular,
+    paddingVertical: Platform.OS === 'ios' ? 12 : 9,
+    fontSize: 14.5,
+    color: Colors.textMain,
+  },
   segmentedWrap: {
     flexDirection: 'row',
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#EAECEF',
     padding: 4,
-    borderRadius: Radii.pill,
+    borderRadius: Radii.md,
     gap: 4,
   },
   segmentedItem: {
@@ -377,58 +457,60 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
+    paddingVertical: 9,
     paddingHorizontal: 10,
-    borderRadius: Radii.pill,
+    borderRadius: Radii.sm,
   },
   segmentedItemActive: {
     backgroundColor: Colors.white,
     ...Shadows.card,
   },
   segmentedText: {
+    fontFamily: Fonts.semi,
     fontSize: 13,
-    fontWeight: '700',
     color: Colors.textMuted,
   },
   segmentedTextActive: {
-    color: Colors.primary,
+    color: Colors.textMain,
   },
   emptyState: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 40,
-    paddingHorizontal: 20,
+    paddingVertical: 48,
+    paddingHorizontal: 24,
   },
   emptyIconWrap: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 56,
+    height: 56,
+    borderRadius: 18,
     backgroundColor: Colors.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: 14,
   },
   emptyTitle: {
+    fontFamily: Fonts.semi,
     fontSize: 15,
-    fontWeight: '700',
     color: Colors.textMain,
   },
   emptySubtitle: {
+    fontFamily: Fonts.regular,
     fontSize: 13,
     color: Colors.textMuted,
     textAlign: 'center',
-    marginTop: 4,
+    marginTop: 5,
+    lineHeight: 19,
   },
   loadingWrap: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 48,
-    gap: 10,
+    paddingVertical: 56,
+    gap: 12,
   },
   loadingText: {
+    fontFamily: Fonts.medium,
     fontSize: 13.5,
-    fontWeight: '600',
     color: Colors.textMuted,
   },
   modalBackdrop: {
@@ -438,23 +520,34 @@ const styles = StyleSheet.create({
   },
   modalSheet: {
     backgroundColor: Colors.white,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
     maxHeight: '90%',
-    paddingBottom: Platform.OS === 'ios' ? 28 : 16,
+    paddingBottom: Platform.OS === 'ios' ? 30 : 18,
+  },
+  dragHandleWrap: {
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 2,
+  },
+  dragHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#CBD5E1',
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingHorizontal: 22,
+    paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    borderBottomColor: Colors.divider,
   },
   modalTitle: {
-    fontSize: 17,
-    fontWeight: '800',
+    fontFamily: Fonts.displaySemi,
+    fontSize: 18,
     color: Colors.textMain,
     flex: 1,
     marginRight: 12,
@@ -468,26 +561,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   modalBody: {
-    padding: 20,
+    padding: 22,
   },
   toast: {
     position: 'absolute',
-    top: Platform.OS === 'ios' ? 56 : 40,
-    left: 16,
-    right: 16,
+    top: Platform.OS === 'ios' ? 58 : 42,
+    left: 18,
+    right: 18,
     zIndex: 9999,
     borderRadius: Radii.md,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    ...Shadows.floating,
+    ...Shadows.elevated,
   },
   toastText: {
+    fontFamily: Fonts.semi,
     color: Colors.white,
     fontSize: 13.5,
-    fontWeight: '700',
     flex: 1,
   },
 });

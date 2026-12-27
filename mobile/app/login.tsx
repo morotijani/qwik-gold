@@ -14,8 +14,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useApp } from '../src/context/AppContext';
 import { api, DEFAULT_API_URL, getDetectedLocalApiUrl } from '../src/lib/api';
-import { AppButton, Card, InputField } from '../src/components/UI';
-import { Colors, Radii } from '../src/theme';
+import { AppButton, InputField } from '../src/components/UI';
+import { Colors, Fonts, Radii, Shadows } from '../src/theme';
 
 export default function LoginScreen() {
   const { settings, apiUrl, login, updateApiUrl, showToast } = useApp();
@@ -41,7 +41,7 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       await login(username, password);
-      showToast('Signed in successfully', 'success');
+      showToast('Welcome back!', 'success');
     } catch (err: any) {
       showToast(err?.message || 'Sign in failed', 'error');
     } finally {
@@ -54,11 +54,12 @@ export default function LoginScreen() {
     setTestingUrl(true);
     try {
       const ok = await api.testConnection(customUrl.trim());
-      if (ok) {
-        showToast('Connected! Server is reachable.', 'success');
-      } else {
-        showToast('Cannot reach server. Check IP, XAMPP Apache, & Windows Firewall (port 80).', 'error');
-      }
+      showToast(
+        ok
+          ? 'Connected! Server is reachable.'
+          : 'Cannot reach server. Check IP, XAMPP Apache, & Firewall.',
+        ok ? 'success' : 'error'
+      );
     } finally {
       setTestingUrl(false);
     }
@@ -70,7 +71,7 @@ export default function LoginScreen() {
     try {
       await updateApiUrl(customUrl.trim());
       setLogoError(false);
-      showToast('API server URL updated', 'success');
+      showToast('Server URL saved', 'success');
       setShowServerConfig(false);
     } catch (err: any) {
       showToast(err?.message || 'Could not update server URL', 'error');
@@ -90,29 +91,33 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <Card style={styles.card}>
-            <View style={styles.brandWrap}>
-              {logoUri && !logoError ? (
+          <View style={styles.brandBlock}>
+            {logoUri && !logoError ? (
+              <View style={styles.logoFrame}>
                 <Image
                   source={{ uri: logoUri }}
                   style={styles.logoImg}
                   resizeMode="contain"
                   onError={() => setLogoError(true)}
                 />
-              ) : (
-                <View style={styles.defaultEmblem}>
-                  <MaterialIcons name="diamond" size={28} color={Colors.white} />
-                </View>
-              )}
-              <Text style={styles.companyName}>{settings.company_name || 'Qwik Gold'}</Text>
-              <Text style={styles.companyTagline}>
-                {settings.company_tagline || 'Enterprise Ledger & Valuation'}
-              </Text>
-            </View>
+              </View>
+            ) : (
+              <View style={styles.defaultEmblem}>
+                <MaterialIcons name="diamond" size={30} color={Colors.white} />
+              </View>
+            )}
+            <Text style={styles.companyName}>{settings.company_name || 'Qwik Gold'}</Text>
+            <Text style={styles.companyTagline}>
+              {settings.company_tagline || 'Precious Metals Ledger & Valuation'}
+            </Text>
+          </View>
+
+          <View style={styles.formCard}>
+            <Text style={styles.formTitle}>Sign in to continue</Text>
 
             <InputField
               label="Username"
-              placeholder="Enter username"
+              placeholder="Enter your username"
               autoCapitalize="none"
               autoCorrect={false}
               value={username}
@@ -122,7 +127,7 @@ export default function LoginScreen() {
             <View style={{ position: 'relative' }}>
               <InputField
                 label="Password"
-                placeholder="Enter password"
+                placeholder="Enter your password"
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
                 value={password}
@@ -137,7 +142,7 @@ export default function LoginScreen() {
                 <MaterialIcons
                   name={showPassword ? 'visibility-off' : 'visibility'}
                   size={20}
-                  color={Colors.textMuted}
+                  color={Colors.textLight}
                 />
               </TouchableOpacity>
             </View>
@@ -147,75 +152,82 @@ export default function LoginScreen() {
               icon="arrow-forward"
               onPress={handleSignIn}
               loading={loading}
-              style={{ marginTop: 6 }}
+              style={{ marginTop: 8 }}
             />
+          </View>
 
-            <TouchableOpacity
-              onPress={() => {
-                setCustomUrl(apiUrl);
-                setShowServerConfig((v) => !v);
-              }}
-              style={styles.serverToggle}
-            >
-              <MaterialIcons name="dns" size={15} color={Colors.textMuted} />
-              <Text style={styles.serverToggleText}>
-                Server: {apiUrl === DEFAULT_API_URL ? 'Live Production' : 'Custom Local/Dev'}
-              </Text>
-              <MaterialIcons
-                name={showServerConfig ? 'expand-less' : 'expand-more'}
-                size={18}
-                color={Colors.textMuted}
+          {/* Subtle Server Switcher */}
+          <TouchableOpacity
+            onPress={() => {
+              setCustomUrl(apiUrl);
+              setShowServerConfig((v) => !v);
+            }}
+            style={styles.serverPill}
+            activeOpacity={0.75}
+          >
+            <View
+              style={[
+                styles.statusDot,
+                { backgroundColor: apiUrl === DEFAULT_API_URL ? Colors.success : Colors.goldBright },
+              ]}
+            />
+            <Text style={styles.serverPillText}>
+              {apiUrl === DEFAULT_API_URL ? 'Live Production Server' : 'Custom Local / Dev Server'}
+            </Text>
+            <MaterialIcons
+              name={showServerConfig ? 'expand-less' : 'expand-more'}
+              size={18}
+              color={Colors.textMuted}
+            />
+          </TouchableOpacity>
+
+          {showServerConfig && (
+            <View style={styles.serverBox}>
+              <InputField
+                label="API Base URL"
+                placeholder="https://gold.mukhlisfarhantrading.com/api"
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={customUrl}
+                onChangeText={setCustomUrl}
               />
-            </TouchableOpacity>
-
-            {showServerConfig && (
-              <View style={styles.serverBox}>
-                <InputField
-                  label="API Base URL"
-                  placeholder="https://gold.mukhlisfarhantrading.com/api"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  value={customUrl}
-                  onChangeText={setCustomUrl}
-                />
-                <View style={styles.presetRow}>
-                  <TouchableOpacity
-                    style={styles.presetChip}
-                    onPress={() => setCustomUrl(DEFAULT_API_URL)}
-                  >
-                    <Text style={styles.presetChipText}>Use Live Server</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.presetChip}
-                    onPress={() => setCustomUrl(detectedLocalUrl || 'http://192.168.1.100/qwik-gold/api')}
-                  >
-                    <Text style={styles.presetChipText}>
-                      {detectedLocalUrl ? 'Auto-Detect Local PC' : 'Local LAN Template'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <AppButton
-                    title="Test"
-                    icon="wifi"
-                    variant="outline"
-                    compact
-                    loading={testingUrl}
-                    onPress={handleTestServerUrl}
-                    style={{ flex: 1 }}
-                  />
-                  <AppButton
-                    title="Save URL"
-                    icon="save"
-                    compact
-                    loading={savingUrl}
-                    onPress={handleSaveServerUrl}
-                    style={{ flex: 1.5 }}
-                  />
-                </View>
+              <View style={styles.presetRow}>
+                <TouchableOpacity
+                  style={styles.presetChip}
+                  onPress={() => setCustomUrl(DEFAULT_API_URL)}
+                >
+                  <Text style={styles.presetChipText}>Live Server</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.presetChip}
+                  onPress={() => setCustomUrl(detectedLocalUrl || 'http://192.168.1.100/qwik-gold/api')}
+                >
+                  <Text style={styles.presetChipText}>
+                    {detectedLocalUrl ? 'Auto-Detect PC' : 'Local LAN'}
+                  </Text>
+                </TouchableOpacity>
               </View>
-            )}
-          </Card>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <AppButton
+                  title="Test"
+                  icon="wifi"
+                  variant="outline"
+                  compact
+                  loading={testingUrl}
+                  onPress={handleTestServerUrl}
+                  style={{ flex: 1 }}
+                />
+                <AppButton
+                  title="Save URL"
+                  icon="check"
+                  compact
+                  loading={savingUrl}
+                  onPress={handleSaveServerUrl}
+                  style={{ flex: 1.5 }}
+                />
+              </View>
+            </View>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -223,94 +235,115 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: Colors.bgMain,
-  },
+  safe: { flex: 1, backgroundColor: Colors.bgMain },
   scroll: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: 20,
+    paddingHorizontal: 24,
+    paddingVertical: 32,
   },
-  card: {
-    padding: 24,
-    borderRadius: 22,
-  },
-  brandWrap: {
+  brandBlock: {
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 32,
   },
-  logoImg: {
-    height: 58,
-    width: 160,
-    marginBottom: 12,
-  },
-  defaultEmblem: {
-    width: 54,
-    height: 54,
-    borderRadius: 15,
-    backgroundColor: Colors.primary,
+  logoFrame: {
+    height: 68,
+    paddingHorizontal: 16,
+    borderRadius: 18,
+    backgroundColor: Colors.white,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: 16,
+    ...Shadows.card,
+  },
+  logoImg: { height: 48, width: 150 },
+  defaultEmblem: {
+    width: 60,
+    height: 60,
+    borderRadius: 18,
+    backgroundColor: Colors.bgDark,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+    ...Shadows.elevated,
   },
   companyName: {
-    fontSize: 23,
-    fontWeight: '800',
+    fontFamily: Fonts.displayBold,
+    fontSize: 26,
     color: Colors.textMain,
-    letterSpacing: -0.3,
+    letterSpacing: -0.5,
+    textAlign: 'center',
   },
   companyTagline: {
-    fontSize: 13,
+    fontFamily: Fonts.regular,
+    fontSize: 14,
     color: Colors.textMuted,
-    fontWeight: '500',
-    marginTop: 4,
+    marginTop: 6,
     textAlign: 'center',
+  },
+  formCard: {
+    backgroundColor: Colors.white,
+    borderRadius: Radii.xl,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    ...Shadows.elevated,
+  },
+  formTitle: {
+    fontFamily: Fonts.displaySemi,
+    fontSize: 18,
+    color: Colors.textMain,
+    marginBottom: 20,
   },
   eyeBtn: {
     position: 'absolute',
-    right: 12,
-    top: 34,
+    right: 14,
+    top: 38,
     padding: 4,
   },
-  serverToggle: {
+  serverPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 18,
-    paddingVertical: 8,
+    alignSelf: 'center',
+    gap: 8,
+    marginTop: 22,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
   },
-  serverToggleText: {
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  serverPillText: {
+    fontFamily: Fonts.medium,
     fontSize: 12.5,
-    fontWeight: '600',
-    color: Colors.textMuted,
+    color: Colors.textSecondary,
   },
   serverBox: {
-    marginTop: 10,
-    padding: 14,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.bgMain,
+    marginTop: 14,
+    padding: 18,
+    borderRadius: Radii.lg,
+    backgroundColor: Colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Colors.borderLight,
+    ...Shadows.card,
   },
   presetRow: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 12,
+    marginBottom: 14,
     flexWrap: 'wrap',
   },
   presetChip: {
-    backgroundColor: Colors.white,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    backgroundColor: Colors.primarySoft,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: Radii.pill,
   },
   presetChipText: {
-    fontSize: 11.5,
-    fontWeight: '700',
+    fontFamily: Fonts.semi,
+    fontSize: 12,
     color: Colors.primary,
   },
 });

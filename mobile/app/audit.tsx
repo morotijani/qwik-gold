@@ -1,13 +1,13 @@
 // app/audit.tsx
 import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useApp } from '../src/context/AppContext';
 import { api } from '../src/lib/api';
 import { formatDateTime } from '../src/lib/format';
-import { Badge, Card, EmptyState, LoadingView, SheetModal } from '../src/components/UI';
-import { Colors, Radii } from '../src/theme';
+import { Card, EmptyState, LoadingView, SearchBar, SheetModal } from '../src/components/UI';
+import { Colors, Fonts, Radii } from '../src/theme';
 import { AuditLogItem } from '../src/types';
 
 function prettyJson(raw?: string | null): string {
@@ -62,38 +62,49 @@ export default function AuditTrailScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.searchWrap}>
-        <View style={styles.searchBox}>
-          <MaterialIcons name="search" size={18} color={Colors.textMuted} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Filter action, user, table..."
-            placeholderTextColor={Colors.textLight}
-            value={search}
-            onChangeText={setSearch}
-          />
-        </View>
-      </View>
-
       <FlatList
         data={filtered}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadLogs(true)} tintColor={Colors.primary} />}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={() => loadLogs(true)} tintColor={Colors.primary} />
+        }
+        ListHeaderComponent={
+          <View style={styles.searchWrap}>
+            <SearchBar
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Filter action, user, or table..."
+              style={{ flex: undefined }}
+            />
+          </View>
+        }
         ListEmptyComponent={<EmptyState icon="shield" title="No audit logs found" />}
         renderItem={({ item }) => (
-          <TouchableOpacity activeOpacity={0.78} onPress={() => setSelected(item)}>
+          <TouchableOpacity activeOpacity={0.76} onPress={() => setSelected(item)}>
             <Card style={styles.card}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <Badge label={item.action} color={Colors.primary} bg={Colors.primarySoft} />
-                <Text style={styles.date}>{formatDateTime(item.timestamp)}</Text>
+              <View style={styles.rowInner}>
+                <View style={styles.iconTile}>
+                  <MaterialIcons name="history" size={18} color={Colors.primary} />
+                </View>
+
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.actionText} numberOfLines={1}>
+                    {item.action}
+                  </Text>
+                  <Text style={styles.meta} numberOfLines={1}>
+                    <Text style={styles.actorName}>{item.staff_name || 'System'}</Text> · {item.table_affected} #
+                    {item.record_id}
+                  </Text>
+                  <View style={styles.bottomRow}>
+                    <Text style={styles.date}>{formatDateTime(item.timestamp)}</Text>
+                    {item.ip_address ? <Text style={styles.ip}>{item.ip_address}</Text> : null}
+                  </View>
+                </View>
+
+                <MaterialIcons name="chevron-right" size={19} color={Colors.textLight} />
               </View>
-              <Text style={styles.meta}>
-                <Text style={{ fontWeight: '800', color: Colors.textMain }}>{item.staff_name || 'System'}</Text>
-                {' · '}
-                {item.table_affected} #{item.record_id}
-              </Text>
-              {item.ip_address ? <Text style={styles.ip}>IP: {item.ip_address}</Text> : null}
             </Card>
           </TouchableOpacity>
         )}
@@ -101,16 +112,28 @@ export default function AuditTrailScreen() {
 
       <SheetModal visible={!!selected} title={selected?.action || 'Audit Entry'} onClose={() => setSelected(null)}>
         {selected && (
-          <View style={{ gap: 12 }}>
+          <View style={{ gap: 14 }}>
             <View style={styles.detailHeader}>
-              <Text style={styles.meta}>
-                Actor: <Text style={{ fontWeight: '800' }}>{selected.staff_name || 'System'}</Text>
-              </Text>
-              <Text style={styles.meta}>
-                Target: <Text style={{ fontWeight: '800' }}>{selected.table_affected} #{selected.record_id}</Text>
-              </Text>
-              <Text style={styles.meta}>Time: {formatDateTime(selected.timestamp)}</Text>
-              {selected.ip_address ? <Text style={styles.meta}>IP: {selected.ip_address}</Text> : null}
+              <View style={styles.detailRow}>
+                <Text style={styles.detailKey}>Actor</Text>
+                <Text style={styles.detailVal}>{selected.staff_name || 'System'}</Text>
+              </View>
+              <View style={styles.detailRow}>
+                <Text style={styles.detailKey}>Target</Text>
+                <Text style={styles.detailVal}>
+                  {selected.table_affected} #{selected.record_id}
+                </Text>
+              </View>
+              <View style={styles.detailRow}>
+                <Text style={styles.detailKey}>Timestamp</Text>
+                <Text style={styles.detailVal}>{formatDateTime(selected.timestamp)}</Text>
+              </View>
+              {selected.ip_address ? (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailKey}>IP Address</Text>
+                  <Text style={[styles.detailVal, { fontFamily: Fonts.mono }]}>{selected.ip_address}</Text>
+                </View>
+              ) : null}
             </View>
 
             {selected.old_data ? (
@@ -123,7 +146,7 @@ export default function AuditTrailScreen() {
             ) : null}
 
             <View>
-              <Text style={styles.jsonLabel}>New / Recorded Payload</Text>
+              <Text style={styles.jsonLabel}>Recorded Payload</Text>
               <View style={styles.codeBox}>
                 <Text style={styles.codeText}>{prettyJson(selected.new_data)}</Text>
               </View>
@@ -137,25 +160,41 @@ export default function AuditTrailScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bgMain },
-  searchWrap: { padding: 14, paddingBottom: 8 },
-  searchBox: {
-    flexDirection: 'row',
+  listContent: { padding: 20, gap: 12, paddingBottom: 36 },
+  searchWrap: { marginBottom: 4 },
+  card: { padding: 16 },
+  rowInner: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  iconTile: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: Colors.primarySoft,
     alignItems: 'center',
-    backgroundColor: Colors.white,
-    borderRadius: Radii.pill,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingHorizontal: 12,
-    gap: 8,
+    justifyContent: 'center',
   },
-  searchInput: { flex: 1, paddingVertical: 9, fontSize: 14, color: Colors.textMain },
-  listContent: { padding: 14, paddingTop: 4, gap: 10, paddingBottom: 30 },
-  card: { padding: 14 },
-  date: { fontSize: 11.5, color: Colors.textLight },
-  meta: { fontSize: 13, color: Colors.textSecondary, marginTop: 6 },
-  ip: { fontSize: 11, color: Colors.textLight, marginTop: 3, fontFamily: 'monospace' },
-  detailHeader: { backgroundColor: Colors.bgMain, padding: 12, borderRadius: Radii.md, gap: 3 },
-  jsonLabel: { fontSize: 11.5, fontWeight: '800', color: Colors.textMuted, textTransform: 'uppercase', marginBottom: 6 },
-  codeBox: { backgroundColor: '#0F172A', padding: 12, borderRadius: Radii.md },
-  codeText: { color: '#E2E8F0', fontSize: 12, fontFamily: 'monospace' },
+  actionText: { fontFamily: Fonts.semi, fontSize: 14.5, color: Colors.textMain },
+  meta: { fontFamily: Fonts.regular, fontSize: 12.5, color: Colors.textSecondary, marginTop: 3 },
+  actorName: { fontFamily: Fonts.semi, color: Colors.textMain },
+  bottomRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
+  date: { fontFamily: Fonts.regular, fontSize: 11.5, color: Colors.textLight },
+  ip: { fontFamily: Fonts.mono, fontSize: 11, color: Colors.textLight },
+  detailHeader: {
+    backgroundColor: Colors.bgMain,
+    padding: 16,
+    borderRadius: Radii.lg,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+  },
+  detailRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  detailKey: { fontFamily: Fonts.medium, fontSize: 12.5, color: Colors.textMuted },
+  detailVal: { fontFamily: Fonts.semi, fontSize: 13, color: Colors.textMain },
+  jsonLabel: {
+    fontFamily: Fonts.semi,
+    fontSize: 12.5,
+    color: Colors.textSecondary,
+    marginBottom: 8,
+  },
+  codeBox: { backgroundColor: Colors.bgDark, padding: 14, borderRadius: Radii.md },
+  codeText: { color: '#E2E8F0', fontSize: 12, lineHeight: 18, fontFamily: Fonts.mono },
 });

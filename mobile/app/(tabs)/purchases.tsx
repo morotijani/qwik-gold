@@ -6,7 +6,6 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -15,19 +14,19 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useApp } from '../../src/context/AppContext';
 import { api } from '../../src/lib/api';
 import { calculateGoldBalls, calculateRefinedGold } from '../../src/lib/goldMath';
-import { formatDateTime, formatGHS, formatNum } from '../../src/lib/format';
+import { formatDate, formatDateTime, formatGHS, formatNum } from '../../src/lib/format';
 import { printPurchaseReceipt, sharePurchaseReceipt } from '../../src/lib/receipt';
 import {
   AppButton,
-  Badge,
   Card,
   EmptyState,
   InputField,
   LoadingView,
+  SearchBar,
   SegmentedControl,
   SheetModal,
 } from '../../src/components/UI';
-import { Colors, Radii } from '../../src/theme';
+import { Colors, Fonts, Radii } from '../../src/theme';
 import { CustomerItem, GoldType, PurchaseItem } from '../../src/types';
 
 export default function PurchasesScreen() {
@@ -54,26 +53,28 @@ export default function PurchasesScreen() {
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Receipt Modal
   const [selectedReceipt, setSelectedReceipt] = useState<PurchaseItem | null>(null);
 
-  const loadPurchases = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-    try {
-      const [list, custList] = await Promise.all([
-        api.get<PurchaseItem[]>('/purchases/list.php'),
-        api.get<CustomerItem[]>('/customers/list.php'),
-      ]);
-      setPurchases(Array.isArray(list) ? list : []);
-      setCustomers(Array.isArray(custList) ? custList : []);
-    } catch (err: any) {
-      showToast(err?.message || 'Failed to load purchases', 'error');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [showToast]);
+  const loadPurchases = useCallback(
+    async (isRefresh = false) => {
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      try {
+        const [list, custList] = await Promise.all([
+          api.get<PurchaseItem[]>('/purchases/list.php'),
+          api.get<CustomerItem[]>('/customers/list.php'),
+        ]);
+        setPurchases(Array.isArray(list) ? list : []);
+        setCustomers(Array.isArray(custList) ? custList : []);
+      } catch (err: any) {
+        showToast(err?.message || 'Failed to load purchases', 'error');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [showToast]
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -81,7 +82,6 @@ export default function PurchasesScreen() {
     }, [loadPurchases])
   );
 
-  // Handle prefill from Calculator
   useEffect(() => {
     if (!purchasePrefill) return;
     setGoldType(purchasePrefill.goldType);
@@ -151,28 +151,13 @@ export default function PurchasesScreen() {
 
   const handleNextStep = () => {
     if (step === 1) {
-      if (sellerType === 'registered' && !selectedCustomerId) {
-        showToast('Please select a registered customer', 'error');
-        return;
-      }
-      if (sellerType === 'walk_in' && !walkinName.trim()) {
-        showToast('Please enter walk-in seller name', 'error');
-        return;
-      }
+      if (sellerType === 'registered' && !selectedCustomerId) return showToast('Select a registered customer', 'error');
+      if (sellerType === 'walk_in' && !walkinName.trim()) return showToast('Enter walk-in seller name', 'error');
       setStep(2);
     } else if (step === 2) {
-      if ((parseFloat(grams) || 0) <= 0) {
-        showToast('Enter valid gold weight in grams', 'error');
-        return;
-      }
-      if (goldType === 'refined' && (parseFloat(volume) || 0) <= 0) {
-        showToast('Enter valid water displacement volume', 'error');
-        return;
-      }
-      if (totalPayout <= 0) {
-        showToast('Total payout must be greater than 0', 'error');
-        return;
-      }
+      if ((parseFloat(grams) || 0) <= 0) return showToast('Enter valid weight in grams', 'error');
+      if (goldType === 'refined' && (parseFloat(volume) || 0) <= 0) return showToast('Enter valid water volume', 'error');
+      if (totalPayout <= 0) return showToast('Total payout must be greater than 0', 'error');
       setStep(3);
     }
   };
@@ -232,7 +217,7 @@ export default function PurchasesScreen() {
             : `${walkinName.trim()} (Walk-In)`,
       };
 
-      showToast(`Purchase ${res.transaction_id} completed!`, 'success');
+      showToast(`Purchase ${res.transaction_id} saved!`, 'success');
       setWizardVisible(false);
       setSelectedReceipt(newReceipt);
       loadPurchases(true);
@@ -246,7 +231,7 @@ export default function PurchasesScreen() {
   const handleDeletePurchase = (item: PurchaseItem) => {
     Alert.alert(
       'Reverse & Delete Purchase?',
-      `This will delete ${item.transaction_ref || `#${item.id}`}, remove the gold from the vault, and refund ${formatGHS(item.total_paid_ghs)} back to office capital.`,
+      `Deletes ${item.transaction_ref || `#${item.id}`}, removes gold from vault, and refunds ${formatGHS(item.total_paid_ghs)} to office capital.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -255,7 +240,7 @@ export default function PurchasesScreen() {
           onPress: async () => {
             try {
               await api.post('/purchases/delete.php', { id: item.id });
-              showToast('Purchase deleted and capital refunded', 'success');
+              showToast('Purchase deleted and refunded', 'success');
               setSelectedReceipt(null);
               loadPurchases(true);
             } catch (err: any) {
@@ -267,33 +252,26 @@ export default function PurchasesScreen() {
     );
   };
 
-  if (loading) return <LoadingView label="Loading walk-in purchases..." />;
+  if (loading) return <LoadingView label="Loading purchases..." />;
 
   return (
     <View style={styles.container}>
-      {/* Search + New Button */}
       <View style={styles.toolbar}>
-        <View style={styles.searchBox}>
-          <MaterialIcons name="search" size={19} color={Colors.textMuted} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search ref, seller, gold type..."
-            placeholderTextColor={Colors.textLight}
-            value={search}
-            onChangeText={setSearch}
-          />
-        </View>
-        <AppButton title="New" icon="add" compact onPress={openFreshWizard} />
+        <SearchBar value={search} onChangeText={setSearch} placeholder="Search ref, seller..." />
+        <AppButton title="New" icon="add" compact onPress={openFreshWizard} style={{ height: 44 }} />
       </View>
 
       <FlatList
         data={filteredPurchases}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadPurchases(true)} tintColor={Colors.primary} />}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={() => loadPurchases(true)} tintColor={Colors.primary} />
+        }
         ListEmptyComponent={
           <EmptyState
-            icon="shopping-cart"
+            icon="shopping-bag"
             title="No walk-in purchases yet"
             subtitle="Tap New to record a refined gold or gold balls purchase."
           />
@@ -301,32 +279,39 @@ export default function PurchasesScreen() {
         renderItem={({ item }) => {
           const isRefined = item.gold_type === 'refined';
           return (
-            <TouchableOpacity activeOpacity={0.78} onPress={() => setSelectedReceipt(item)}>
+            <TouchableOpacity activeOpacity={0.76} onPress={() => setSelectedReceipt(item)}>
               <Card style={styles.rowCard}>
-                <View style={styles.rowTop}>
+                <View style={styles.rowInner}>
+                  <View
+                    style={[
+                      styles.iconTile,
+                      { backgroundColor: isRefined ? Colors.primarySoft : Colors.goldSoft },
+                    ]}
+                  >
+                    <MaterialIcons
+                      name={isRefined ? 'diamond' : 'scatter-plot'}
+                      size={20}
+                      color={isRefined ? Colors.primary : Colors.goldBright}
+                    />
+                  </View>
+
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.txnRef}>{item.transaction_ref || `#PUR-${item.id}`}</Text>
                     <Text style={styles.sellerName} numberOfLines={1}>
                       {item.seller_display || item.customer_name || 'Walk-In Seller'}
                     </Text>
-                  </View>
-                  <Badge
-                    label={isRefined ? 'Refined' : 'Balls'}
-                    color={isRefined ? Colors.primary : Colors.gold}
-                    bg={isRefined ? Colors.primarySoft : Colors.warningSoft}
-                  />
-                </View>
-
-                <View style={styles.rowBottom}>
-                  <View>
-                    <Text style={styles.weightText}>
+                    <Text style={styles.metaText} numberOfLines={1}>
                       {formatNum(item.weight_grams, 2)} g
                       {isRefined && item.karat ? ` · ${Number(item.karat).toFixed(2)} kt` : ''}
                       {!isRefined && item.total_blades ? ` · ${Number(item.total_blades).toFixed(2)} bld` : ''}
+                      {' · '}
+                      {formatDate(item.created_at)}
                     </Text>
-                    <Text style={styles.dateText}>{formatDateTime(item.created_at)}</Text>
                   </View>
-                  <Text style={styles.paidAmount}>{formatGHS(item.total_paid_ghs)}</Text>
+
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={styles.paidAmount}>{formatGHS(item.total_paid_ghs, 0)}</Text>
+                    <Text style={styles.txnRef}>{item.transaction_ref || `#${item.id}`}</Text>
+                  </View>
                 </View>
               </Card>
             </TouchableOpacity>
@@ -334,7 +319,7 @@ export default function PurchasesScreen() {
         }}
       />
 
-      {/* NEW PURCHASE WIZARD MODAL */}
+      {/* WIZARD MODAL */}
       <SheetModal
         visible={wizardVisible}
         title={`New Purchase · Step ${step} of 3`}
@@ -342,15 +327,15 @@ export default function PurchasesScreen() {
       >
         {step === 1 && (
           <View>
-            <Text style={styles.stepLabel}>Seller Type</Text>
+            <Text style={styles.fieldLabel}>Seller Type</Text>
             <SegmentedControl
               value={sellerType}
               onChange={setSellerType}
               options={[
-                { label: 'Walk-In', value: 'walk_in', icon: 'person' },
-                { label: 'Registered', value: 'registered', icon: 'group' },
+                { label: 'Walk-In', value: 'walk_in' },
+                { label: 'Registered', value: 'registered' },
               ]}
-              style={{ marginBottom: 14 }}
+              style={{ marginBottom: 16 }}
             />
 
             {sellerType === 'walk_in' ? (
@@ -362,7 +347,7 @@ export default function PurchasesScreen() {
                 onChangeText={setWalkinName}
               />
             ) : (
-              <View style={{ marginBottom: 14 }}>
+              <View style={{ marginBottom: 16 }}>
                 <InputField
                   label="Select Registered Customer"
                   required
@@ -376,7 +361,7 @@ export default function PurchasesScreen() {
                     return (
                       <TouchableOpacity
                         key={c.id}
-                        style={[styles.pickerItem, selected && styles.pickerItemSelected]}
+                        style={[styles.pickerItem, selected && { backgroundColor: Colors.primarySoft }]}
                         onPress={() => setSelectedCustomerId(c.id)}
                       >
                         <Text style={[styles.pickerName, selected && { color: Colors.primary }]}>{c.name}</Text>
@@ -388,15 +373,15 @@ export default function PurchasesScreen() {
               </View>
             )}
 
-            <Text style={styles.stepLabel}>Gold Type</Text>
+            <Text style={styles.fieldLabel}>Gold Type</Text>
             <SegmentedControl
               value={goldType}
               onChange={setGoldType}
               options={[
-                { label: 'Refined Gold', value: 'refined', icon: 'diamond' },
-                { label: 'Gold Balls', value: 'balls', icon: 'scatter-plot' },
+                { label: 'Refined Gold', value: 'refined' },
+                { label: 'Gold Balls', value: 'balls' },
               ]}
-              style={{ marginBottom: 20 }}
+              style={{ marginBottom: 22 }}
             />
 
             <AppButton title="Continue to Valuation" icon="arrow-forward" onPress={handleNextStep} />
@@ -435,31 +420,22 @@ export default function PurchasesScreen() {
                   value={pricePound}
                   onChangeText={setPricePound}
                 />
-                <View style={styles.calcPreview}>
-                  <Text style={styles.calcPreviewTitle}>
-                    {formula === 'nwdgc' ? 'NWDGC' : 'Mayrocy'} · {discountPercent}% Discount
-                  </Text>
-                  <View style={styles.calcRow}>
-                    <Text style={styles.calcKey}>Pounds / Density</Text>
-                    <Text style={styles.calcVal}>
+                <View style={styles.previewBox}>
+                  <View style={styles.previewRow}>
+                    <Text style={styles.previewKey}>Pounds / Density</Text>
+                    <Text style={styles.previewVal}>
                       {refinedCalc.pounds.toFixed(2)} lbs · {refinedCalc.density.toFixed(2)}
                     </Text>
                   </View>
-                  <View style={styles.calcRow}>
-                    <Text style={styles.calcKey}>Payable Karat / Purity</Text>
-                    <Text style={styles.calcVal}>
+                  <View style={styles.previewRow}>
+                    <Text style={styles.previewKey}>Payable Karat / Purity</Text>
+                    <Text style={styles.previewVal}>
                       {refinedCalc.payableKarat.toFixed(2)} kt · {refinedCalc.purityPercent.toFixed(2)}%
                     </Text>
                   </View>
-                  <View style={styles.calcRow}>
-                    <Text style={styles.calcKey}>Price per Pound</Text>
-                    <Text style={styles.calcVal}>{formatGHS(refinedCalc.adjustedPricePerPound)}</Text>
-                  </View>
-                  <View style={[styles.calcRow, { marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: Colors.border }]}>
-                    <Text style={[styles.calcKey, { fontWeight: '800', color: Colors.textMain }]}>Total Payout</Text>
-                    <Text style={{ fontSize: 19, fontWeight: '900', color: Colors.danger }}>
-                      {formatGHS(refinedCalc.totalPayout)}
-                    </Text>
+                  <View style={[styles.previewRow, styles.previewTotal]}>
+                    <Text style={styles.previewTotalLabel}>Total Payout</Text>
+                    <Text style={styles.previewTotalAmt}>{formatGHS(refinedCalc.totalPayout)}</Text>
                   </View>
                 </View>
               </>
@@ -474,29 +450,22 @@ export default function PurchasesScreen() {
                   value={priceBlade}
                   onChangeText={setPriceBlade}
                 />
-                <View style={styles.calcPreview}>
-                  <View style={styles.calcRow}>
-                    <Text style={styles.calcKey}>Calculated Blades</Text>
-                    <Text style={styles.calcVal}>{ballsCalc.totalBlades.toFixed(4)}</Text>
+                <View style={styles.previewBox}>
+                  <View style={styles.previewRow}>
+                    <Text style={styles.previewKey}>Total Blades</Text>
+                    <Text style={styles.previewVal}>{ballsCalc.totalBlades.toFixed(4)}</Text>
                   </View>
-                  <View style={[styles.calcRow, { marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: Colors.border }]}>
-                    <Text style={[styles.calcKey, { fontWeight: '800', color: Colors.textMain }]}>Total Payout</Text>
-                    <Text style={{ fontSize: 19, fontWeight: '900', color: Colors.danger }}>
-                      {formatGHS(ballsCalc.totalPayout)}
-                    </Text>
+                  <View style={[styles.previewRow, styles.previewTotal]}>
+                    <Text style={styles.previewTotalLabel}>Total Payout</Text>
+                    <Text style={styles.previewTotalAmt}>{formatGHS(ballsCalc.totalPayout)}</Text>
                   </View>
                 </View>
               </>
             )}
 
-            <InputField
-              label="Optional Notes"
-              placeholder="Reference or comments..."
-              value={notes}
-              onChangeText={setNotes}
-            />
+            <InputField label="Notes (Optional)" placeholder="Remarks..." value={notes} onChangeText={setNotes} />
 
-            <View style={styles.wizardBtns}>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
               <AppButton title="Back" variant="outline" onPress={() => setStep(1)} style={{ flex: 1 }} />
               <AppButton title="Review Order" icon="arrow-forward" onPress={handleNextStep} style={{ flex: 2 }} />
             </View>
@@ -505,53 +474,45 @@ export default function PurchasesScreen() {
 
         {step === 3 && (
           <View>
-            <View style={styles.summaryBox}>
-              <View style={styles.calcRow}>
-                <Text style={styles.calcKey}>Seller</Text>
-                <Text style={styles.calcVal}>
+            <View style={styles.previewBox}>
+              <View style={styles.previewRow}>
+                <Text style={styles.previewKey}>Seller</Text>
+                <Text style={styles.previewVal}>
                   {sellerType === 'registered' ? selectedCustomer?.name : `${walkinName} (Walk-In)`}
                 </Text>
               </View>
-              <View style={styles.calcRow}>
-                <Text style={styles.calcKey}>Gold Type</Text>
-                <Text style={[styles.calcVal, { textTransform: 'capitalize' }]}>{goldType}</Text>
+              <View style={styles.previewRow}>
+                <Text style={styles.previewKey}>Gold Type</Text>
+                <Text style={[styles.previewVal, { textTransform: 'capitalize' }]}>{goldType}</Text>
               </View>
-              <View style={styles.calcRow}>
-                <Text style={styles.calcKey}>Weight</Text>
-                <Text style={styles.calcVal}>{parseFloat(grams).toFixed(4)} g</Text>
+              <View style={styles.previewRow}>
+                <Text style={styles.previewKey}>Weight</Text>
+                <Text style={styles.previewVal}>{parseFloat(grams).toFixed(4)} g</Text>
               </View>
               {goldType === 'refined' ? (
-                <>
-                  <View style={styles.calcRow}>
-                    <Text style={styles.calcKey}>Volume / Density</Text>
-                    <Text style={styles.calcVal}>
-                      {parseFloat(volume).toFixed(4)} · {refinedCalc.density.toFixed(2)}
-                    </Text>
-                  </View>
-                  <View style={styles.calcRow}>
-                    <Text style={styles.calcKey}>Payable Karat / Purity</Text>
-                    <Text style={styles.calcVal}>
-                      {refinedCalc.payableKarat.toFixed(2)} kt ({refinedCalc.purityPercent.toFixed(2)}%)
-                    </Text>
-                  </View>
-                </>
+                <View style={styles.previewRow}>
+                  <Text style={styles.previewKey}>Payable Karat / Purity</Text>
+                  <Text style={styles.previewVal}>
+                    {refinedCalc.payableKarat.toFixed(2)} kt ({refinedCalc.purityPercent.toFixed(2)}%)
+                  </Text>
+                </View>
               ) : (
-                <View style={styles.calcRow}>
-                  <Text style={styles.calcKey}>Total Blades</Text>
-                  <Text style={styles.calcVal}>{ballsCalc.totalBlades.toFixed(4)}</Text>
+                <View style={styles.previewRow}>
+                  <Text style={styles.previewKey}>Total Blades</Text>
+                  <Text style={styles.previewVal}>{ballsCalc.totalBlades.toFixed(4)}</Text>
                 </View>
               )}
-              <View style={[styles.calcRow, { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: Colors.border }]}>
-                <Text style={{ fontWeight: '800', fontSize: 15, color: Colors.textMain }}>Cash Payout</Text>
-                <Text style={{ fontWeight: '900', fontSize: 20, color: Colors.danger }}>{formatGHS(totalPayout)}</Text>
+              <View style={[styles.previewRow, styles.previewTotal]}>
+                <Text style={styles.previewTotalLabel}>Cash Payout</Text>
+                <Text style={styles.previewTotalAmt}>{formatGHS(totalPayout)}</Text>
               </View>
             </View>
 
-            <View style={styles.wizardBtns}>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
               <AppButton title="Back" variant="outline" onPress={() => setStep(2)} style={{ flex: 1 }} />
               <AppButton
-                title="Confirm Purchase"
-                icon="check-circle"
+                title="Confirm & Pay"
+                icon="check"
                 variant="success"
                 loading={submitting}
                 onPress={handleConfirmPurchase}
@@ -562,77 +523,47 @@ export default function PurchasesScreen() {
         )}
       </SheetModal>
 
-      {/* RECEIPT DETAIL MODAL */}
+      {/* RECEIPT SHEET */}
       <SheetModal
         visible={!!selectedReceipt}
-        title="Transaction Receipt"
+        title="Purchase Receipt"
         onClose={() => setSelectedReceipt(null)}
       >
         {selectedReceipt && (
           <View>
-            <View style={styles.receiptCard}>
-              <Text style={styles.receiptComp}>{settings.company_name || 'QWIK GOLD'}</Text>
-              {settings.company_tagline ? <Text style={styles.receiptMeta}>{settings.company_tagline}</Text> : null}
+            <View style={styles.receiptBox}>
+              <Text style={styles.receiptBrand}>{settings.company_name || 'Qwik Gold'}</Text>
               <Text style={styles.receiptRef}>{selectedReceipt.transaction_ref || `#TXN-${selectedReceipt.id}`}</Text>
-
               <View style={styles.receiptDivider} />
-              <View style={styles.calcRow}>
-                <Text style={styles.calcKey}>Date</Text>
-                <Text style={styles.calcVal}>{formatDateTime(selectedReceipt.created_at)}</Text>
+              <View style={styles.previewRow}>
+                <Text style={styles.previewKey}>Date</Text>
+                <Text style={styles.previewVal}>{formatDateTime(selectedReceipt.created_at)}</Text>
               </View>
-              <View style={styles.calcRow}>
-                <Text style={styles.calcKey}>Seller</Text>
-                <Text style={styles.calcVal}>{selectedReceipt.seller_display || selectedReceipt.customer_name || 'Walk-In'}</Text>
+              <View style={styles.previewRow}>
+                <Text style={styles.previewKey}>Seller</Text>
+                <Text style={styles.previewVal}>{selectedReceipt.seller_display || selectedReceipt.customer_name || 'Walk-In'}</Text>
               </View>
-              {selectedReceipt.handled_by ? (
-                <View style={styles.calcRow}>
-                  <Text style={styles.calcKey}>Handled By</Text>
-                  <Text style={styles.calcVal}>{selectedReceipt.handled_by}</Text>
+              <View style={styles.previewRow}>
+                <Text style={styles.previewKey}>Gold</Text>
+                <Text style={[styles.previewVal, { textTransform: 'capitalize' }]}>
+                  {selectedReceipt.gold_type} · {Number(selectedReceipt.weight_grams).toFixed(4)} g
+                </Text>
+              </View>
+              {selectedReceipt.gold_type === 'refined' && selectedReceipt.karat ? (
+                <View style={styles.previewRow}>
+                  <Text style={styles.previewKey}>Density / Karat</Text>
+                  <Text style={styles.previewVal}>
+                    {Number(selectedReceipt.density || 0).toFixed(2)} · {Number(selectedReceipt.karat).toFixed(2)} kt
+                  </Text>
                 </View>
               ) : null}
-              <View style={styles.calcRow}>
-                <Text style={styles.calcKey}>Gold Type</Text>
-                <Text style={[styles.calcVal, { textTransform: 'capitalize' }]}>{selectedReceipt.gold_type}</Text>
-              </View>
-              <View style={styles.calcRow}>
-                <Text style={styles.calcKey}>Weight</Text>
-                <Text style={styles.calcVal}>{Number(selectedReceipt.weight_grams).toFixed(4)} g</Text>
-              </View>
-              {selectedReceipt.gold_type === 'refined' ? (
-                <>
-                  {selectedReceipt.density ? (
-                    <View style={styles.calcRow}>
-                      <Text style={styles.calcKey}>Density / Pounds</Text>
-                      <Text style={styles.calcVal}>
-                        {Number(selectedReceipt.density).toFixed(2)} · {Number(selectedReceipt.pounds || 0).toFixed(2)} lbs
-                      </Text>
-                    </View>
-                  ) : null}
-                  {selectedReceipt.karat ? (
-                    <View style={styles.calcRow}>
-                      <Text style={styles.calcKey}>Karat</Text>
-                      <Text style={styles.calcVal}>{Number(selectedReceipt.karat).toFixed(2)} kt</Text>
-                    </View>
-                  ) : null}
-                </>
-              ) : (
-                selectedReceipt.total_blades ? (
-                  <View style={styles.calcRow}>
-                    <Text style={styles.calcKey}>Total Blades</Text>
-                    <Text style={styles.calcVal}>{Number(selectedReceipt.total_blades).toFixed(4)}</Text>
-                  </View>
-                ) : null
-              )}
-
-              <View style={styles.receiptTotalRow}>
-                <Text style={{ fontWeight: '700', color: Colors.textMain }}>Amount Paid</Text>
-                <Text style={{ fontWeight: '900', fontSize: 18, color: Colors.danger }}>
-                  {formatGHS(selectedReceipt.total_paid_ghs)}
-                </Text>
+              <View style={[styles.previewRow, styles.previewTotal]}>
+                <Text style={styles.previewTotalLabel}>Amount Paid</Text>
+                <Text style={styles.previewTotalAmt}>{formatGHS(selectedReceipt.total_paid_ghs)}</Text>
               </View>
             </View>
 
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
               <AppButton
                 title="Print"
                 icon="print"
@@ -678,55 +609,29 @@ export default function PurchasesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bgMain },
-  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, paddingBottom: 8 },
-  searchBox: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.white,
-    borderRadius: Radii.pill,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingHorizontal: 12,
-    gap: 8,
-  },
-  searchInput: { flex: 1, paddingVertical: 9, fontSize: 14, color: Colors.textMain },
-  listContent: { padding: 14, paddingTop: 6, gap: 10, paddingBottom: 30 },
-  rowCard: { padding: 14 },
-  rowTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
-  txnRef: { fontSize: 12, fontWeight: '700', color: Colors.textMuted, fontFamily: 'monospace' },
-  sellerName: { fontSize: 15, fontWeight: '800', color: Colors.textMain, marginTop: 2 },
-  rowBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 10 },
-  weightText: { fontSize: 13, fontWeight: '700', color: Colors.textSecondary },
-  dateText: { fontSize: 11.5, color: Colors.textLight, marginTop: 2 },
-  paidAmount: { fontSize: 16, fontWeight: '900', color: Colors.danger },
-  stepLabel: { fontSize: 12, fontWeight: '700', color: Colors.textSecondary, textTransform: 'uppercase', marginBottom: 8 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingTop: 6, paddingBottom: 12 },
+  listContent: { paddingHorizontal: 20, paddingTop: 4, gap: 12, paddingBottom: 32 },
+  rowCard: { padding: 16 },
+  rowInner: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  iconTile: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  sellerName: { fontFamily: Fonts.semi, fontSize: 15, color: Colors.textMain },
+  metaText: { fontFamily: Fonts.regular, fontSize: 12.5, color: Colors.textMuted, marginTop: 3 },
+  paidAmount: { fontFamily: Fonts.displaySemi, fontSize: 15.5, color: Colors.textMain, fontVariant: ['tabular-nums'] },
+  txnRef: { fontFamily: Fonts.mono, fontSize: 11, color: Colors.textLight, marginTop: 3 },
+  fieldLabel: { fontFamily: Fonts.semi, fontSize: 13, color: Colors.textSecondary, marginBottom: 8 },
   pickerList: { maxHeight: 160, borderWidth: 1, borderColor: Colors.border, borderRadius: Radii.md, overflow: 'hidden' },
-  pickerItem: { padding: 11, borderBottomWidth: 1, borderBottomColor: Colors.borderLight, flexDirection: 'row', justifyContent: 'space-between' },
-  pickerItemSelected: { backgroundColor: Colors.primarySoft },
-  pickerName: { fontSize: 14, fontWeight: '700', color: Colors.textMain },
-  pickerMeta: { fontSize: 12, color: Colors.textMuted },
-  calcPreview: { backgroundColor: Colors.bgMain, borderRadius: Radii.md, padding: 14, borderWidth: 1, borderColor: Colors.border, marginBottom: 14, gap: 5 },
-  calcPreviewTitle: { fontSize: 11.5, fontWeight: '800', color: Colors.primary, textTransform: 'uppercase', marginBottom: 4 },
-  calcRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 3 },
-  calcKey: { fontSize: 13, color: Colors.textMuted, fontWeight: '600' },
-  calcVal: { fontSize: 13.5, color: Colors.textMain, fontWeight: '700' },
-  summaryBox: { backgroundColor: Colors.bgMain, borderRadius: Radii.md, padding: 16, borderWidth: 1, borderColor: Colors.border, marginBottom: 16, gap: 4 },
-  wizardBtns: { flexDirection: 'row', gap: 10 },
-  receiptCard: { backgroundColor: '#FAFAFA', borderRadius: Radii.lg, padding: 16, borderWidth: 1, borderColor: Colors.border },
-  receiptComp: { textAlign: 'center', fontSize: 18, fontWeight: '900', color: Colors.primary, textTransform: 'uppercase' },
-  receiptMeta: { textAlign: 'center', fontSize: 11.5, color: Colors.textMuted, marginTop: 2 },
-  receiptRef: { textAlign: 'center', fontSize: 12.5, fontWeight: '700', color: Colors.textSecondary, marginTop: 6 },
+  pickerItem: { padding: 12, borderBottomWidth: 1, borderBottomColor: Colors.divider, flexDirection: 'row', justifyContent: 'space-between' },
+  pickerName: { fontFamily: Fonts.semi, fontSize: 14, color: Colors.textMain },
+  pickerMeta: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textMuted },
+  previewBox: { backgroundColor: Colors.bgMain, borderRadius: Radii.md, padding: 16, marginBottom: 16, gap: 6 },
+  previewRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 3 },
+  previewKey: { fontFamily: Fonts.medium, fontSize: 13, color: Colors.textMuted },
+  previewVal: { fontFamily: Fonts.semi, fontSize: 13.5, color: Colors.textMain },
+  previewTotal: { marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: Colors.border },
+  previewTotalLabel: { fontFamily: Fonts.semi, fontSize: 14, color: Colors.textMain },
+  previewTotalAmt: { fontFamily: Fonts.displayBold, fontSize: 20, color: Colors.danger, fontVariant: ['tabular-nums'] },
+  receiptBox: { backgroundColor: Colors.bgMain, borderRadius: Radii.lg, padding: 18, gap: 4 },
+  receiptBrand: { fontFamily: Fonts.displayBold, fontSize: 19, color: Colors.textMain, textAlign: 'center' },
+  receiptRef: { fontFamily: Fonts.mono, fontSize: 12, color: Colors.textMuted, textAlign: 'center', marginTop: 2 },
   receiptDivider: { borderBottomWidth: 1, borderStyle: 'dashed', borderBottomColor: Colors.border, marginVertical: 12 },
-  receiptTotalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: Colors.white,
-    padding: 12,
-    borderRadius: Radii.md,
-    marginTop: 10,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-  },
 });

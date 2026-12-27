@@ -2,6 +2,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useApp } from '../../src/context/AppContext';
 import { api } from '../../src/lib/api';
 import { calculateGoldBalls, calculateRefinedGold } from '../../src/lib/goldMath';
@@ -17,7 +18,7 @@ import {
   SegmentedControl,
   SheetModal,
 } from '../../src/components/UI';
-import { Colors, Radii } from '../../src/theme';
+import { Colors, Fonts, Radii, Shadows } from '../../src/theme';
 import { GoldType, LoanItem, LoanSettlement } from '../../src/types';
 
 export default function LoanDetailsScreen() {
@@ -30,12 +31,10 @@ export default function LoanDetailsScreen() {
   const [settlements, setSettlements] = useState<LoanSettlement[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
-  // Modals: 'cash' | 'gold' | 'collateral' | 'sell_collateral'
   const [activeModal, setActiveModal] = useState<null | 'cash' | 'gold' | 'collateral' | 'sell_collateral'>(null);
   const [cashAmount, setCashAmount] = useState('');
   const [comment, setComment] = useState('');
 
-  // Gold Valuation fields
   const [gType, setGType] = useState<GoldType>('refined');
   const [gGrams, setGGrams] = useState('');
   const [gVol, setGVol] = useState('');
@@ -182,59 +181,96 @@ export default function LoanDetailsScreen() {
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadDetails(true)} tintColor={Colors.primary} />}
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={() => loadDetails(true)} tintColor={Colors.primary} />
+      }
     >
-      <Card style={styles.heroCard}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      {/* Hero Summary */}
+      <View style={styles.heroCard}>
+        <View style={styles.heroTop}>
           <Text style={styles.uid}>{loan.loan_uid || `LN-${loan.id}`}</Text>
           <Badge
-            label={loan.status.toUpperCase()}
-            color={isActive ? Colors.warning : Colors.success}
-            bg={isActive ? Colors.warningSoft : Colors.successSoft}
+            label={isActive ? 'Active' : 'Settled'}
+            color={isActive ? Colors.goldBorder : '#6EE7B7'}
+            bg={isActive ? 'rgba(217,119,6,0.22)' : 'rgba(5,150,105,0.24)'}
           />
         </View>
+
         <Text style={styles.custName}>{loan.customer_name}</Text>
-        <Text style={styles.sub}>
-          Issued {formatDateTime(loan.created_at)} {loan.issuer_name ? `by ${loan.issuer_name}` : ''}
+        <Text style={styles.heroSub}>
+          Issued {formatDateTime(loan.created_at)}
+          {loan.issuer_name ? ` · ${loan.issuer_name}` : ''}
         </Text>
 
         <View style={styles.principalRow}>
           <View>
-            <Text style={styles.kpiLabel}>Remaining Principal</Text>
-            <Text style={[styles.kpiVal, { color: isActive ? Colors.danger : Colors.success }]}>
-              {formatGHS(loan.principal_amount)}
-            </Text>
+            <Text style={styles.heroMetricLabel}>Remaining Principal</Text>
+            <Text style={styles.heroPrincipal}>{formatGHS(loan.principal_amount)}</Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
-            <Text style={styles.kpiLabel}>Original Loan</Text>
+            <Text style={styles.heroMetricLabel}>Original</Text>
             <Text style={styles.origVal}>{formatGHS(loan.original_principal || loan.principal_amount)}</Text>
           </View>
         </View>
 
         {loan.type === 'collateral' && (
           <View style={styles.colBox}>
-            <Text style={styles.colTitle}>Collateral Held</Text>
-            <Text style={styles.colText}>
-              {(loan.collateral_gold_type || 'gold').toUpperCase()} · {formatNum(loan.collateral_weight, 4)} g
-              {loan.collateral_volume ? ` · Vol: ${formatNum(loan.collateral_volume, 4)}` : ''}
-            </Text>
+            <MaterialIcons name="verified-user" size={18} color={Colors.goldBorder} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.colTitle}>Collateral Held</Text>
+              <Text style={styles.colText}>
+                {(loan.collateral_gold_type || 'gold') === 'refined' ? 'Refined Gold' : 'Gold Balls'} ·{' '}
+                {formatNum(loan.collateral_weight, 4)} g
+                {loan.collateral_volume ? ` · Vol ${formatNum(loan.collateral_volume, 4)}` : ''}
+              </Text>
+            </View>
           </View>
         )}
-      </Card>
+      </View>
 
+      {/* Actions */}
       {isActive && (
         <View style={styles.actionGrid}>
-          <AppButton title="Repay Cash" icon="payments" variant="success" compact onPress={() => openModal('cash')} style={styles.actionBtn} />
-          <AppButton title="Offset w/ Gold" icon="diamond" compact onPress={() => openModal('gold')} style={styles.actionBtn} />
+          <AppButton
+            title="Repay Cash"
+            icon="payments"
+            variant="success"
+            compact
+            onPress={() => openModal('cash')}
+            style={styles.actionBtn}
+          />
+          <AppButton
+            title="Offset w/ Gold"
+            icon="diamond"
+            compact
+            onPress={() => openModal('gold')}
+            style={styles.actionBtn}
+          />
           {loan.type === 'collateral' && (
             <>
-              <AppButton title="Offset Collateral" icon="swap-horiz" variant="warning" compact onPress={() => openModal('collateral')} style={styles.actionBtn} />
-              <AppButton title="Buy Collateral" icon="sell" variant="outline" compact onPress={() => openModal('sell_collateral')} style={styles.actionBtn} />
+              <AppButton
+                title="Offset Collateral"
+                icon="swap-horiz"
+                variant="warning"
+                compact
+                onPress={() => openModal('collateral')}
+                style={styles.actionBtn}
+              />
+              <AppButton
+                title="Buy Collateral"
+                icon="sell"
+                variant="outline"
+                compact
+                onPress={() => openModal('sell_collateral')}
+                style={styles.actionBtn}
+              />
             </>
           )}
         </View>
       )}
 
+      {/* Settlement History */}
       <SectionTitle title="Settlement History" subtitle={`${settlements.length} transaction(s)`} />
       <Card style={{ padding: 0, overflow: 'hidden' }}>
         {settlements.length === 0 ? (
@@ -242,10 +278,13 @@ export default function LoanDetailsScreen() {
         ) : (
           settlements.map((st, idx) => (
             <View key={st.id} style={[styles.stRow, idx < settlements.length - 1 && styles.divider]}>
+              <View style={styles.stIcon}>
+                <MaterialIcons name="check" size={18} color={Colors.success} />
+              </View>
               <View style={{ flex: 1 }}>
-                <Badge label={st.settlement_type.replace('_', ' ').toUpperCase()} color={Colors.primary} bg={Colors.primarySoft} />
+                <Text style={styles.stType}>{st.settlement_type.replace(/_/g, ' ')}</Text>
                 <Text style={styles.stMeta}>
-                  {formatGHS(st.principal_before)} &rarr; {formatGHS(st.principal_after)}
+                  {formatGHS(st.principal_before)} → {formatGHS(st.principal_after)}
                 </Text>
                 {st.gold_grams_used ? (
                   <Text style={styles.stSub}>
@@ -272,7 +311,13 @@ export default function LoanDetailsScreen() {
           onChangeText={setCashAmount}
         />
         <InputField label="Comment" placeholder="Optional note" value={comment} onChangeText={setComment} />
-        <AppButton title="Apply Cash Payment" icon="check-circle" variant="success" loading={submitting} onPress={handleSubmitCash} />
+        <AppButton
+          title="Apply Cash Payment"
+          icon="check-circle"
+          variant="success"
+          loading={submitting}
+          onPress={handleSubmitCash}
+        />
       </SheetModal>
 
       {/* GOLD / COLLATERAL ACTION MODAL */}
@@ -294,31 +339,49 @@ export default function LoanDetailsScreen() {
             { label: 'Refined Gold', value: 'refined' },
             { label: 'Gold Balls', value: 'balls' },
           ]}
-          style={{ marginBottom: 14 }}
+          style={{ marginBottom: 16 }}
         />
-        <InputField label="Weight (Grams)" required keyboardType="decimal-pad" value={gGrams} onChangeText={setGGrams} suffix="g" />
+        <InputField
+          label="Weight (Grams)"
+          required
+          keyboardType="decimal-pad"
+          placeholder="0.00"
+          value={gGrams}
+          onChangeText={setGGrams}
+          suffix="g"
+        />
         {gType === 'refined' && (
-          <InputField label="Water Volume" required keyboardType="decimal-pad" value={gVol} onChangeText={setGVol} suffix="v" />
+          <InputField
+            label="Water Volume"
+            required
+            keyboardType="decimal-pad"
+            placeholder="0.00"
+            value={gVol}
+            onChangeText={setGVol}
+            suffix="v"
+          />
         )}
         <InputField
           label={gType === 'refined' ? 'Price (23kt / Pound)' : 'Price per Blade'}
           required
           keyboardType="decimal-pad"
+          placeholder="0.00"
           value={gPrice}
           onChangeText={setGPrice}
           suffix="GHS"
         />
+
         <View style={styles.previewCard}>
-          <Text style={styles.kpiLabel}>Calculated Gold Value</Text>
-          <Text style={{ fontSize: 22, fontWeight: '900', color: Colors.primary, marginTop: 4 }}>
-            {formatGHS(goldCalc.totalPayout)}
-          </Text>
+          <Text style={styles.previewLabel}>Calculated Gold Value</Text>
+          <Text style={styles.previewVal}>{formatGHS(goldCalc.totalPayout)}</Text>
           {gType === 'refined' && 'payableKarat' in goldCalc && (
-            <Text style={styles.sub}>
-              {goldCalc.pounds.toFixed(2)} lbs · Density {goldCalc.density.toFixed(2)} · {goldCalc.payableKarat.toFixed(2)} kt
+            <Text style={styles.previewSub}>
+              {goldCalc.pounds.toFixed(2)} lbs · Density {goldCalc.density.toFixed(2)} ·{' '}
+              {goldCalc.payableKarat.toFixed(2)} kt
             </Text>
           )}
         </View>
+
         {activeModal !== 'sell_collateral' && (
           <InputField label="Comment" placeholder="Optional note" value={comment} onChangeText={setComment} />
         )}
@@ -330,25 +393,138 @@ export default function LoanDetailsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bgMain },
-  content: { padding: 16, paddingBottom: 36, gap: 14 },
-  heroCard: { padding: 16 },
-  uid: { fontSize: 12.5, fontWeight: '700', color: Colors.textMuted, fontFamily: 'monospace' },
-  custName: { fontSize: 20, fontWeight: '800', color: Colors.textMain, marginTop: 4 },
-  sub: { fontSize: 12, color: Colors.textMuted, marginTop: 3 },
-  principalRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: Colors.borderLight },
-  kpiLabel: { fontSize: 11.5, fontWeight: '700', color: Colors.textMuted, textTransform: 'uppercase' },
-  kpiVal: { fontSize: 22, fontWeight: '900', marginTop: 2 },
-  origVal: { fontSize: 16, fontWeight: '700', color: Colors.textSecondary, marginTop: 4 },
-  colBox: { marginTop: 12, backgroundColor: Colors.warningSoft, padding: 12, borderRadius: Radii.md },
-  colTitle: { fontSize: 11.5, fontWeight: '800', color: Colors.gold, textTransform: 'uppercase' },
-  colText: { fontSize: 13.5, fontWeight: '700', color: Colors.textMain, marginTop: 3 },
-  actionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  content: { padding: 20, paddingBottom: 40, gap: 16 },
+  heroCard: {
+    backgroundColor: Colors.bgDark,
+    borderRadius: Radii.xl,
+    padding: 20,
+    ...Shadows.elevated,
+  },
+  heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  uid: {
+    fontFamily: Fonts.mono,
+    fontSize: 12.5,
+    color: 'rgba(255,255,255,0.62)',
+  },
+  custName: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 22,
+    color: Colors.white,
+    marginTop: 8,
+    letterSpacing: -0.4,
+  },
+  heroSub: {
+    fontFamily: Fonts.regular,
+    fontSize: 12.5,
+    color: 'rgba(255,255,255,0.58)',
+    marginTop: 4,
+  },
+  principalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    marginTop: 18,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.1)',
+  },
+  heroMetricLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.6)',
+  },
+  heroPrincipal: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 26,
+    color: Colors.white,
+    marginTop: 3,
+    fontVariant: ['tabular-nums'],
+  },
+  origVal: {
+    fontFamily: Fonts.displaySemi,
+    fontSize: 16,
+    color: 'rgba(255,255,255,0.78)',
+    marginTop: 4,
+    fontVariant: ['tabular-nums'],
+  },
+  colBox: {
+    marginTop: 16,
+    backgroundColor: 'rgba(217,119,6,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(253,230,138,0.28)',
+    padding: 13,
+    borderRadius: Radii.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  colTitle: {
+    fontFamily: Fonts.semi,
+    fontSize: 12,
+    color: Colors.goldBorder,
+  },
+  colText: {
+    fontFamily: Fonts.medium,
+    fontSize: 13.5,
+    color: Colors.white,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  actionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   actionBtn: { flexGrow: 1, minWidth: '46%' },
-  stRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14, gap: 10 },
-  divider: { borderBottomWidth: 1, borderBottomColor: Colors.borderLight },
-  stMeta: { fontSize: 13.5, fontWeight: '700', color: Colors.textMain, marginTop: 5 },
-  stSub: { fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
-  stDate: { fontSize: 11.5, color: Colors.textLight, marginTop: 2 },
-  stAmt: { fontSize: 15.5, fontWeight: '900', color: Colors.success },
-  previewCard: { backgroundColor: Colors.bgMain, borderRadius: Radii.md, padding: 14, alignItems: 'center', marginBottom: 14, borderWidth: 1, borderColor: Colors.border },
+  stRow: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12 },
+  divider: { borderBottomWidth: 1, borderBottomColor: Colors.divider },
+  stIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: Colors.successSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stType: {
+    fontFamily: Fonts.semi,
+    fontSize: 14,
+    color: Colors.textMain,
+    textTransform: 'capitalize',
+  },
+  stMeta: {
+    fontFamily: Fonts.medium,
+    fontSize: 12.5,
+    color: Colors.textSecondary,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  stSub: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textMuted, marginTop: 2 },
+  stDate: { fontFamily: Fonts.regular, fontSize: 11.5, color: Colors.textLight, marginTop: 2 },
+  stAmt: {
+    fontFamily: Fonts.displaySemi,
+    fontSize: 15,
+    color: Colors.success,
+    fontVariant: ['tabular-nums'],
+  },
+  previewCard: {
+    backgroundColor: Colors.goldCardBg,
+    borderRadius: Radii.lg,
+    padding: 16,
+    alignItems: 'center',
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: Colors.goldBorder,
+  },
+  previewLabel: { fontFamily: Fonts.semi, fontSize: 12.5, color: Colors.gold },
+  previewVal: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 24,
+    color: Colors.textMain,
+    marginTop: 4,
+    fontVariant: ['tabular-nums'],
+  },
+  previewSub: {
+    fontFamily: Fonts.medium,
+    fontSize: 12.5,
+    color: Colors.textSecondary,
+    marginTop: 4,
+    fontVariant: ['tabular-nums'],
+  },
 });

@@ -2,46 +2,53 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../src/context/AppContext';
-import { Colors } from '../../src/theme';
+import { Colors, Fonts } from '../../src/theme';
 
 export default function TabsLayout() {
   const { isSalesperson, settings } = useApp();
+  const insets = useSafeAreaInsets();
+  const bottomPad = Math.max(insets.bottom, 10);
 
   return (
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: Colors.primary,
-        tabBarInactiveTintColor: Colors.textMuted,
+        tabBarInactiveTintColor: Colors.textLight,
         tabBarStyle: {
-          backgroundColor: Colors.bgPanel,
-          borderTopColor: Colors.border,
-          height: 62,
-          paddingBottom: 8,
-          paddingTop: 6,
+          backgroundColor: Colors.white,
+          borderTopColor: Colors.borderLight,
+          borderTopWidth: 1,
+          height: 58 + bottomPad,
+          paddingBottom: bottomPad,
+          paddingTop: 8,
         },
         tabBarLabelStyle: {
+          fontFamily: Fonts.semi,
           fontSize: 11,
-          fontWeight: '700',
+          marginTop: 2,
         },
         headerStyle: {
-          backgroundColor: Colors.bgPanel,
+          backgroundColor: Colors.bgMain,
         },
         headerTintColor: Colors.textMain,
         headerTitleStyle: {
-          fontWeight: '800',
-          fontSize: 18,
+          fontFamily: Fonts.displayBold,
+          fontSize: 20,
+          color: Colors.textMain,
         },
+        headerTitleAlign: 'left',
         headerShadowVisible: false,
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Dashboard',
+          title: 'Home',
           headerTitle: settings.company_name || 'Qwik Gold',
           href: isSalesperson ? null : '/(tabs)',
-          tabBarIcon: ({ color, size }) => <MaterialIcons name="dashboard" size={size} color={String(color)} />,
+          tabBarIcon: ({ color, size }) => <MaterialIcons name="grid-view" size={size} color={String(color)} />,
         }}
       />
       <Tabs.Screen
@@ -57,23 +64,23 @@ export default function TabsLayout() {
         options={{
           title: 'Purchases',
           headerTitle: 'Walk-In Purchases',
-          tabBarIcon: ({ color, size }) => <MaterialIcons name="add-shopping-cart" size={size} color={String(color)} />,
+          tabBarIcon: ({ color, size }) => <MaterialIcons name="shopping-bag" size={size} color={String(color)} />,
         }}
       />
       <Tabs.Screen
         name="customers"
         options={{
           title: 'Customers',
-          headerTitle: 'Customers & Keepers',
-          tabBarIcon: ({ color, size }) => <MaterialIcons name="group" size={size} color={String(color)} />,
+          headerTitle: 'Customers',
+          tabBarIcon: ({ color, size }) => <MaterialIcons name="people-outline" size={size} color={String(color)} />,
         }}
       />
       <Tabs.Screen
         name="more"
         options={{
           title: 'Menu',
-          headerTitle: 'Workspace Menu',
-          tabBarIcon: ({ color, size }) => <MaterialIcons name="apps" size={size} color={String(color)} />,
+          headerTitle: 'Menu',
+          tabBarIcon: ({ color, size }) => <MaterialIcons name="menu" size={size} color={String(color)} />,
         }}
       />
     </Tabs>

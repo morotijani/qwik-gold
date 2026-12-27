@@ -15,7 +15,7 @@ import {
   SegmentedControl,
   SheetModal,
 } from '../src/components/UI';
-import { Colors } from '../src/theme';
+import { Colors, Fonts } from '../src/theme';
 import { SystemUser, UserRole } from '../src/types';
 
 export default function UsersScreen() {
@@ -100,16 +100,25 @@ export default function UsersScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.topBar}>
-        <Text style={styles.countText}>{users.length} Account(s)</Text>
-        <AppButton title="Add User" icon="person-add" compact onPress={() => setModalVisible(true)} />
-      </View>
-
       <FlatList
         data={users}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadUsers(true)} tintColor={Colors.primary} />}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={() => loadUsers(true)} tintColor={Colors.primary} />
+        }
+        ListHeaderComponent={
+          <View style={styles.topBar}>
+            <View>
+              <Text style={styles.headerTitle}>Team Accounts</Text>
+              <Text style={styles.countText}>
+                {users.length} registered {users.length === 1 ? 'member' : 'members'}
+              </Text>
+            </View>
+            <AppButton title="Add User" icon="person-add" compact onPress={() => setModalVisible(true)} />
+          </View>
+        }
         ListEmptyComponent={<EmptyState icon="admin-panel-settings" title="No users found" />}
         renderItem={({ item }) => {
           const rMeta = roleDisplay(item.role);
@@ -117,26 +126,42 @@ export default function UsersScreen() {
           const isActive = item.status === 'active';
           return (
             <Card style={styles.card}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={styles.cardRow}>
                 <View style={[styles.avatar, { backgroundColor: rMeta.bg }]}>
                   <Text style={[styles.avatarText, { color: rMeta.color }]}>
                     {(item.name || 'U').charAt(0).toUpperCase()}
                   </Text>
                 </View>
+
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.name}>
-                    {item.name} {isSelf ? '(You)' : ''}
+                  <Text style={styles.name} numberOfLines={1}>
+                    {item.name}
+                    {isSelf ? ' (You)' : ''}
                   </Text>
-                  <Text style={styles.meta}>@{item.username} · Joined {formatDate(item.created_at)}</Text>
-                  <View style={{ flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                  <Text style={styles.meta} numberOfLines={1}>
+                    @{item.username} · Joined {formatDate(item.created_at)}
+                  </Text>
+                  <View style={styles.tagsRow}>
                     <Badge label={rMeta.label} icon={rMeta.icon} color={rMeta.color} bg={rMeta.bg} />
-                    <Badge
-                      label={item.status.toUpperCase()}
-                      color={isActive ? Colors.success : Colors.danger}
-                      bg={isActive ? Colors.successSoft : Colors.dangerSoft}
-                    />
+                    <View style={styles.statusInline}>
+                      <View
+                        style={[
+                          styles.statusDot,
+                          { backgroundColor: isActive ? Colors.success : Colors.danger },
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          styles.statusLabel,
+                          { color: isActive ? Colors.success : Colors.danger },
+                        ]}
+                      >
+                        {isActive ? 'Active' : 'Suspended'}
+                      </Text>
+                    </View>
                   </View>
                 </View>
+
                 {!isSelf && (
                   <AppButton
                     title={isActive ? 'Suspend' : 'Activate'}
@@ -153,9 +178,23 @@ export default function UsersScreen() {
 
       <SheetModal visible={modalVisible} title="Register New Account" onClose={() => setModalVisible(false)}>
         <InputField label="Full Name" required placeholder="e.g. Henry Asamoah" value={name} onChangeText={setName} />
-        <InputField label="Username" required autoCapitalize="none" placeholder="e.g. henry" value={username} onChangeText={setUsername} />
-        <InputField label="Password" required secureTextEntry placeholder="Minimum 6 characters" value={password} onChangeText={setPassword} />
-        <Text style={styles.roleLabel}>Role</Text>
+        <InputField
+          label="Username"
+          required
+          autoCapitalize="none"
+          placeholder="e.g. henry"
+          value={username}
+          onChangeText={setUsername}
+        />
+        <InputField
+          label="Password"
+          required
+          secureTextEntry
+          placeholder="Minimum 6 characters"
+          value={password}
+          onChangeText={setPassword}
+        />
+        <Text style={styles.roleLabel}>Access Role</Text>
         <SegmentedControl
           value={role}
           onChange={setRole}
@@ -164,7 +203,7 @@ export default function UsersScreen() {
             { label: 'Staff', value: 'staff' },
             { label: 'Sales', value: 'salesperson' },
           ]}
-          style={{ marginBottom: 18 }}
+          style={{ marginBottom: 20 }}
         />
         <AppButton title="Create Account" icon="check" loading={submitting} onPress={handleCreate} />
       </SheetModal>
@@ -174,13 +213,45 @@ export default function UsersScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bgMain },
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14, paddingBottom: 6 },
-  countText: { fontSize: 13.5, fontWeight: '700', color: Colors.textMuted },
-  listContent: { padding: 14, gap: 10, paddingBottom: 30 },
-  card: { padding: 14 },
-  avatar: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: 17, fontWeight: '800' },
-  name: { fontSize: 15, fontWeight: '800', color: Colors.textMain },
-  meta: { fontSize: 12, color: Colors.textMuted, marginTop: 2 },
-  roleLabel: { fontSize: 12, fontWeight: '700', color: Colors.textSecondary, textTransform: 'uppercase', marginBottom: 6 },
+  listContent: { padding: 20, gap: 12, paddingBottom: 36 },
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  headerTitle: {
+    fontFamily: Fonts.displaySemi,
+    fontSize: 18,
+    color: Colors.textMain,
+    letterSpacing: -0.3,
+  },
+  countText: {
+    fontFamily: Fonts.regular,
+    fontSize: 12.5,
+    color: Colors.textMuted,
+    marginTop: 2,
+  },
+  card: { padding: 16 },
+  cardRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { fontFamily: Fonts.displayBold, fontSize: 17 },
+  name: { fontFamily: Fonts.semi, fontSize: 15, color: Colors.textMain },
+  meta: { fontFamily: Fonts.regular, fontSize: 12.5, color: Colors.textMuted, marginTop: 2 },
+  tagsRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8, flexWrap: 'wrap' },
+  statusInline: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  statusLabel: { fontFamily: Fonts.semi, fontSize: 12 },
+  roleLabel: {
+    fontFamily: Fonts.semi,
+    fontSize: 13,
+    color: Colors.textSecondary,
+    marginBottom: 8,
+  },
 });

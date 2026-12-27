@@ -15,7 +15,6 @@ import { api } from '../../src/lib/api';
 import { formatDateTime, formatGHS, formatNum, txTypeDisplay } from '../../src/lib/format';
 import {
   AppButton,
-  Badge,
   Card,
   EmptyState,
   InputField,
@@ -24,7 +23,7 @@ import {
   SegmentedControl,
   SheetModal,
 } from '../../src/components/UI';
-import { Colors, Radii } from '../../src/theme';
+import { Colors, Fonts, Radii, Shadows } from '../../src/theme';
 import { LedgerTransaction } from '../../src/types';
 
 interface VaultStatus {
@@ -34,7 +33,7 @@ interface VaultStatus {
 }
 
 export default function DashboardScreen() {
-  const { settings, isAdmin, isSalesperson, showToast } = useApp();
+  const { user, settings, isAdmin, isSalesperson, showToast } = useApp();
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
@@ -43,38 +42,39 @@ export default function DashboardScreen() {
   const [vault, setVault] = useState<VaultStatus | null>(null);
   const [recentTx, setRecentTx] = useState<LedgerTransaction[]>([]);
 
-  // Inject Capital Modal
   const [injectVisible, setInjectVisible] = useState(false);
   const [injectAmount, setInjectAmount] = useState('');
   const [injectDesc, setInjectDesc] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Withdraw Capital Modal
   const [withdrawVisible, setWithdrawVisible] = useState(false);
   const [withdrawMode, setWithdrawMode] = useState<'partial' | 'all'>('partial');
   const [withdrawAmount, setWithdrawAmount] = useState('');
   const [withdrawDesc, setWithdrawDesc] = useState('');
 
-  const loadData = useCallback(async (isRefresh = false) => {
-    if (isSalesperson) return;
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-    try {
-      const [cap, vaultData, hist] = await Promise.all([
-        api.get<{ available_cash_ghs: number }>('/capital/balance.php'),
-        api.get<VaultStatus>('/vault/status.php'),
-        api.get<{ transactions: LedgerTransaction[] }>('/ledger/history.php?limit=8'),
-      ]);
-      setCashBalance(Number(cap?.available_cash_ghs) || 0);
-      setVault(vaultData);
-      setRecentTx((hist?.transactions || []).slice(0, 6));
-    } catch (err: any) {
-      showToast(err?.message || 'Failed to load dashboard', 'error');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [isSalesperson, showToast]);
+  const loadData = useCallback(
+    async (isRefresh = false) => {
+      if (isSalesperson) return;
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      try {
+        const [cap, vaultData, hist] = await Promise.all([
+          api.get<{ available_cash_ghs: number }>('/capital/balance.php'),
+          api.get<VaultStatus>('/vault/status.php'),
+          api.get<{ transactions: LedgerTransaction[] }>('/ledger/history.php?limit=6'),
+        ]);
+        setCashBalance(Number(cap?.available_cash_ghs) || 0);
+        setVault(vaultData);
+        setRecentTx((hist?.transactions || []).slice(0, 6));
+      } catch (err: any) {
+        showToast(err?.message || 'Failed to load dashboard', 'error');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [isSalesperson, showToast]
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -91,14 +91,8 @@ export default function DashboardScreen() {
 
   const handleInjectCapital = async () => {
     const amount = parseFloat(injectAmount);
-    if (isNaN(amount) || amount <= 0) {
-      showToast('Enter a valid amount greater than 0', 'error');
-      return;
-    }
-    if (!injectDesc.trim()) {
-      showToast('Enter a source description', 'error');
-      return;
-    }
+    if (isNaN(amount) || amount <= 0) return showToast('Enter a valid amount greater than 0', 'error');
+    if (!injectDesc.trim()) return showToast('Enter a source description', 'error');
     setSubmitting(true);
     try {
       await api.post('/capital/inject.php', {
@@ -121,14 +115,8 @@ export default function DashboardScreen() {
     const payload: Record<string, any> = { mode: withdrawMode };
     if (withdrawMode === 'partial') {
       const amount = parseFloat(withdrawAmount);
-      if (isNaN(amount) || amount <= 0) {
-        showToast('Enter a valid withdrawal amount', 'error');
-        return;
-      }
-      if (amount > cashBalance + 0.001) {
-        showToast(`Cannot exceed available capital (${formatGHS(cashBalance)})`, 'error');
-        return;
-      }
+      if (isNaN(amount) || amount <= 0) return showToast('Enter a valid withdrawal amount', 'error');
+      if (amount > cashBalance + 0.001) return showToast(`Cannot exceed available balance (${formatGHS(cashBalance)})`, 'error');
       payload.amount_ghs = amount;
       payload.description = withdrawDesc.trim() || 'Partial Capital Withdrawal';
     } else {
@@ -150,148 +138,167 @@ export default function DashboardScreen() {
     }
   };
 
-  if (loading) {
-    return <LoadingView label="Loading executive overview..." />;
-  }
+  if (loading) return <LoadingView label="Loading overview..." />;
+
+  const firstName = (user?.name || 'there').split(' ')[0];
 
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} tintColor={Colors.primary} />}
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} tintColor={Colors.primary} />
+      }
     >
-      {/* Hero Banner */}
-      <Card style={styles.heroCard}>
-        <View style={styles.heroBadgeRow}>
-          <Badge label="Executive Overview" icon="dashboard" color={Colors.primary} bg={Colors.primarySoft} />
-          <Badge
-            label={settings.calculation_formula === 'nwdgc' ? 'NWDGC' : 'Mayrocy'}
-            color={Colors.success}
-            bg={Colors.successSoft}
-          />
+      {/* Clean Greeting */}
+      <View style={styles.greetingRow}>
+        <View>
+          <Text style={styles.greetingSub}>Good day, {firstName}</Text>
+          <Text style={styles.greetingTitle}>Executive Overview</Text>
         </View>
-        <Text style={styles.heroTitle}>Welcome back to {settings.company_name || 'Qwik Gold'}</Text>
-        <Text style={styles.heroSubtitle}>Live liquidity, physical gold vault inventory, and recent ledger activity.</Text>
-        {isAdmin && (
-          <View style={styles.heroActions}>
-            <AppButton
-              title="Inject Capital"
-              icon="payments"
-              compact
-              onPress={() => setInjectVisible(true)}
-              style={{ flex: 1 }}
-            />
-            <AppButton
-              title="Withdraw"
-              icon="account-balance-wallet"
-              variant="outline"
-              compact
-              onPress={() => setWithdrawVisible(true)}
-              style={{ flex: 1 }}
-            />
-          </View>
-        )}
-      </Card>
-
-      {/* Liquidity Card */}
-      <Card style={styles.liquidityCard}>
-        <View style={styles.metricTop}>
-          <View style={[styles.iconBox, { backgroundColor: Colors.successSoft }]}>
-            <MaterialIcons name="account-balance" size={22} color={Colors.success} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.metricLabel}>Available Liquidity</Text>
-            <Text style={[styles.metricValue, { color: Colors.success }]}>{formatGHS(cashBalance)}</Text>
-          </View>
-        </View>
-      </Card>
-
-      {/* Vault Split Grid */}
-      <View style={styles.gridRow}>
-        <Card style={[styles.gridCard, { flex: 1 }]}>
-          <View style={[styles.iconBox, { backgroundColor: Colors.warningSoft, marginBottom: 10 }]}>
-            <MaterialIcons name="diamond" size={20} color={Colors.gold} />
-          </View>
-          <Text style={styles.metricLabel}>Company Vault</Text>
-          <Text style={styles.gridValue}>{formatNum(companyTotal)} g</Text>
-          <Text style={styles.gridMeta}>
-            Refined: {formatNum(vault?.company_owned.refined_grams)}g{'\n'}
-            Balls: {formatNum(vault?.company_owned.balls_grams)}g
-          </Text>
-        </Card>
-
-        <Card style={[styles.gridCard, { flex: 1 }]}>
-          <View style={[styles.iconBox, { backgroundColor: Colors.infoSoft, marginBottom: 10 }]}>
-            <MaterialIcons name="inventory-2" size={20} color={Colors.primary} />
-          </View>
-          <Text style={styles.metricLabel}>Keeper Held</Text>
-          <Text style={styles.gridValue}>{formatNum(keeperTotal)} g</Text>
-          <Text style={styles.gridMeta}>
-            Refined: {formatNum(vault?.keeper_held.refined_grams)}g{'\n'}
-            Balls: {formatNum(vault?.keeper_held.balls_grams)}g
-          </Text>
-        </Card>
+        <TouchableOpacity style={styles.profilePill} onPress={() => router.push('/profile')}>
+          <Text style={styles.profileInitial}>{(user?.name || 'U').charAt(0).toUpperCase()}</Text>
+        </TouchableOpacity>
       </View>
 
-      {/* Quick Shortcuts */}
-      <SectionTitle title="Quick Operations" />
-      <View style={styles.shortcutsRow}>
+      {/* Signature Dark Navy Liquidity Hero Card */}
+      <View style={styles.heroBalanceCard}>
+        <View style={styles.heroTopRow}>
+          <Text style={styles.heroLabel}>Available Liquidity</Text>
+          <View style={styles.standardChip}>
+            <Text style={styles.standardChipText}>
+              {settings.calculation_formula === 'nwdgc' ? 'NWDGC' : 'Mayrocy'} · {settings.purity_discount_percent ?? 0.7}%
+            </Text>
+          </View>
+        </View>
+
+        <Text style={styles.heroBalance}>{formatGHS(cashBalance)}</Text>
+
+        {isAdmin && (
+          <View style={styles.heroActionRow}>
+            <TouchableOpacity
+              activeOpacity={0.82}
+              style={styles.heroPrimaryBtn}
+              onPress={() => setInjectVisible(true)}
+            >
+              <MaterialIcons name="add" size={18} color={Colors.white} />
+              <Text style={styles.heroPrimaryBtnText}>Inject Capital</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.82}
+              style={styles.heroGhostBtn}
+              onPress={() => setWithdrawVisible(true)}
+            >
+              <MaterialIcons name="south-west" size={16} color={Colors.white} />
+              <Text style={styles.heroGhostBtnText}>Withdraw</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </View>
+
+      {/* Quick Actions */}
+      <View style={styles.actionsRow}>
         {[
           { label: 'Calculator', icon: 'calculate' as const, color: Colors.primary, bg: Colors.primarySoft, path: '/(tabs)/calculator' },
-          { label: 'Walk-In Buy', icon: 'add-shopping-cart' as const, color: Colors.success, bg: Colors.successSoft, path: '/(tabs)/purchases' },
-          { label: 'Vault & Sell', icon: 'menu-book' as const, color: Colors.gold, bg: Colors.warningSoft, path: '/ledger' },
-          { label: 'Loans', icon: 'account-balance-wallet' as const, color: '#7C3AED', bg: '#EDE9FE', path: '/loans' },
+          { label: 'Buy Gold', icon: 'add-shopping-cart' as const, color: Colors.success, bg: Colors.successSoft, path: '/(tabs)/purchases' },
+          { label: 'Vault', icon: 'diamond' as const, color: Colors.goldBright, bg: Colors.goldSoft, path: '/ledger' },
+          { label: 'Loans', icon: 'account-balance-wallet' as const, color: Colors.purple, bg: Colors.purpleSoft, path: '/loans' },
         ].map((item) => (
           <TouchableOpacity
             key={item.label}
-            style={styles.shortcutTile}
+            style={styles.quickBtn}
             activeOpacity={0.75}
             onPress={() => router.push(item.path as any)}
           >
-            <View style={[styles.shortcutIcon, { backgroundColor: item.bg }]}>
+            <View style={[styles.quickIcon, { backgroundColor: item.bg }]}>
               <MaterialIcons name={item.icon} size={22} color={item.color} />
             </View>
-            <Text style={styles.shortcutLabel} numberOfLines={1}>
-              {item.label}
-            </Text>
+            <Text style={styles.quickLabel}>{item.label}</Text>
           </TouchableOpacity>
         ))}
       </View>
 
-      {/* Recent Activity */}
+      {/* Physical Gold Vault Cards */}
       <SectionTitle
-        title="Recent Activity"
-        subtitle="Latest capital ledger movements"
+        title="Physical Vault"
         right={
-          <TouchableOpacity onPress={() => router.push('/transactions')}>
-            <Text style={styles.linkText}>View All</Text>
+          <TouchableOpacity onPress={() => router.push('/ledger')}>
+            <Text style={styles.seeAll}>Manage</Text>
           </TouchableOpacity>
         }
       />
-      <Card style={{ padding: 0, overflow: 'hidden' }}>
+      <View style={styles.vaultRow}>
+        <Card style={styles.vaultCard}>
+          <View style={styles.vaultHead}>
+            <View style={[styles.vaultIcon, { backgroundColor: Colors.goldSoft }]}>
+              <MaterialIcons name="diamond" size={18} color={Colors.goldBright} />
+            </View>
+            <Text style={styles.vaultName}>Company Vault</Text>
+          </View>
+          <Text style={styles.vaultGrams}>{formatNum(companyTotal)} g</Text>
+          <View style={styles.vaultFooter}>
+            <Text style={styles.vaultLine}>Refined · {formatNum(vault?.company_owned.refined_grams)}g</Text>
+            <Text style={styles.vaultLine}>Balls · {formatNum(vault?.company_owned.balls_grams)}g</Text>
+          </View>
+        </Card>
+
+        <Card style={styles.vaultCard}>
+          <View style={styles.vaultHead}>
+            <View style={[styles.vaultIcon, { backgroundColor: Colors.primarySoft }]}>
+              <MaterialIcons name="inventory-2" size={18} color={Colors.primary} />
+            </View>
+            <Text style={styles.vaultName}>Keeper Held</Text>
+          </View>
+          <Text style={styles.vaultGrams}>{formatNum(keeperTotal)} g</Text>
+          <View style={styles.vaultFooter}>
+            <Text style={styles.vaultLine}>Refined · {formatNum(vault?.keeper_held.refined_grams)}g</Text>
+            <Text style={styles.vaultLine}>Balls · {formatNum(vault?.keeper_held.balls_grams)}g</Text>
+          </View>
+        </Card>
+      </View>
+
+      {/* Clean Minimal Recent Activity */}
+      <SectionTitle
+        title="Recent Activity"
+        right={
+          <TouchableOpacity onPress={() => router.push('/transactions')}>
+            <Text style={styles.seeAll}>See All</Text>
+          </TouchableOpacity>
+        }
+      />
+      <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
         {recentTx.length === 0 ? (
-          <EmptyState icon="receipt-long" title="No ledger transactions yet" />
+          <EmptyState icon="receipt-long" title="No activity yet" />
         ) : (
           recentTx.map((tx, idx) => {
             const meta = txTypeDisplay(tx.type);
             const amt = Number(tx.amount_ghs) || 0;
+            const isPositive = amt >= 0;
             return (
               <View
                 key={tx.id}
                 style={[styles.txRow, idx < recentTx.length - 1 && styles.txDivider]}
               >
-                <View style={{ flex: 1 }}>
-                  <Badge label={meta.label} color={meta.color} bg={meta.bg} />
-                  {tx.description ? (
-                    <Text style={styles.txDesc} numberOfLines={1}>
-                      {tx.description}
-                    </Text>
-                  ) : null}
-                  <Text style={styles.txDate}>{formatDateTime(tx.date)}</Text>
+                <View style={[styles.txAvatar, { backgroundColor: isPositive ? Colors.successSoft : Colors.dangerSoft }]}>
+                  <MaterialIcons
+                    name={isPositive ? 'south-west' : 'north-east'}
+                    size={17}
+                    color={isPositive ? Colors.success : Colors.danger}
+                  />
                 </View>
-                <Text style={[styles.txAmount, { color: amt >= 0 ? Colors.success : Colors.danger }]}>
-                  {amt >= 0 ? '+' : ''}
-                  {formatGHS(amt)}
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.txTitle} numberOfLines={1}>
+                    {tx.description || meta.label}
+                  </Text>
+                  <Text style={styles.txSub}>
+                    {meta.label} · {formatDateTime(tx.date)}
+                  </Text>
+                </View>
+                <Text style={[styles.txAmount, { color: isPositive ? Colors.success : Colors.textMain }]}>
+                  {isPositive ? '+' : ''}
+                  {formatGHS(amt, 0)}
                 </Text>
               </View>
             );
@@ -299,51 +306,51 @@ export default function DashboardScreen() {
         )}
       </Card>
 
-      {/* Inject Capital Modal */}
+      {/* Inject Modal */}
       <SheetModal visible={injectVisible} title="Inject Office Capital" onClose={() => setInjectVisible(false)}>
         <InputField
-          label="Amount (GHS)"
+          label="Amount"
           required
           keyboardType="decimal-pad"
-          placeholder="e.g. 50000"
+          placeholder="0.00"
           suffix="GHS"
           value={injectAmount}
           onChangeText={setInjectAmount}
         />
         <InputField
-          label="Source / Description"
+          label="Source Description"
           required
           placeholder="e.g. Director Cash Injection"
           value={injectDesc}
           onChangeText={setInjectDesc}
         />
         <AppButton
-          title="Confirm Capital Injection"
-          icon="payments"
+          title="Confirm Injection"
+          icon="check"
           variant="success"
           loading={submitting}
           onPress={handleInjectCapital}
         />
       </SheetModal>
 
-      {/* Withdraw Capital Modal */}
-      <SheetModal visible={withdrawVisible} title="Withdraw Office Capital" onClose={() => setWithdrawVisible(false)}>
-        <View style={styles.availBanner}>
-          <Text style={styles.availBannerLabel}>Available Cash Balance</Text>
-          <Text style={styles.availBannerVal}>{formatGHS(cashBalance)}</Text>
+      {/* Withdraw Modal */}
+      <SheetModal visible={withdrawVisible} title="Withdraw Capital" onClose={() => setWithdrawVisible(false)}>
+        <View style={styles.availBox}>
+          <Text style={styles.availLabel}>Available Balance</Text>
+          <Text style={styles.availVal}>{formatGHS(cashBalance)}</Text>
         </View>
         <SegmentedControl
           value={withdrawMode}
           onChange={setWithdrawMode}
           options={[
             { label: 'Partial Amount', value: 'partial' },
-            { label: 'Clear All Capital', value: 'all' },
+            { label: 'Clear All', value: 'all' },
           ]}
           style={{ marginBottom: 16 }}
         />
         {withdrawMode === 'partial' && (
           <InputField
-            label="Withdrawal Amount (GHS)"
+            label="Withdrawal Amount"
             required
             keyboardType="decimal-pad"
             placeholder="0.00"
@@ -353,14 +360,14 @@ export default function DashboardScreen() {
           />
         )}
         <InputField
-          label="Reason / Description"
-          placeholder={withdrawMode === 'all' ? 'Full Capital Withdrawal (Clear)' : 'e.g. Bank Deposit / Owner Draw'}
+          label="Description"
+          placeholder={withdrawMode === 'all' ? 'Full Capital Withdrawal (Clear)' : 'e.g. Bank deposit'}
           value={withdrawDesc}
           onChangeText={setWithdrawDesc}
         />
         <AppButton
           title={withdrawMode === 'all' ? 'Clear All Capital' : 'Withdraw Amount'}
-          icon="payments"
+          icon="south-west"
           variant="danger"
           loading={submitting}
           onPress={handleWithdrawCapital}
@@ -372,47 +379,109 @@ export default function DashboardScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bgMain },
-  content: { padding: 16, paddingBottom: 36, gap: 14 },
-  heroCard: { padding: 18 },
-  heroBadgeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  heroTitle: { fontSize: 20, fontWeight: '800', color: Colors.textMain, letterSpacing: -0.3 },
-  heroSubtitle: { fontSize: 13, color: Colors.textMuted, marginTop: 4, lineHeight: 18 },
-  heroActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  liquidityCard: { padding: 16 },
-  metricTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  iconBox: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  metricLabel: { fontSize: 12, fontWeight: '700', color: Colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.4 },
-  metricValue: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5, marginTop: 2 },
-  gridRow: { flexDirection: 'row', gap: 12 },
-  gridCard: { padding: 14 },
-  gridValue: { fontSize: 20, fontWeight: '800', color: Colors.textMain, marginTop: 3 },
-  gridMeta: { fontSize: 12, color: Colors.textMuted, marginTop: 6, lineHeight: 17 },
-  shortcutsRow: { flexDirection: 'row', gap: 10 },
-  shortcutTile: {
-    flex: 1,
-    backgroundColor: Colors.bgPanel,
-    borderRadius: Radii.lg,
-    paddingVertical: 12,
-    paddingHorizontal: 6,
+  content: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 36, gap: 18 },
+  greetingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  greetingSub: { fontFamily: Fonts.medium, fontSize: 13.5, color: Colors.textMuted },
+  greetingTitle: { fontFamily: Fonts.displayBold, fontSize: 22, color: Colors.textMain, letterSpacing: -0.4, marginTop: 2 },
+  profilePill: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: Colors.bgDark,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
+    justifyContent: 'center',
   },
-  shortcutIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
-  shortcutLabel: { fontSize: 11.5, fontWeight: '700', color: Colors.textMain },
-  linkText: { fontSize: 13, fontWeight: '700', color: Colors.primary },
-  txRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14, gap: 10 },
-  txDivider: { borderBottomWidth: 1, borderBottomColor: Colors.borderLight },
-  txDesc: { fontSize: 13, fontWeight: '600', color: Colors.textMain, marginTop: 5 },
-  txDate: { fontSize: 11.5, color: Colors.textLight, marginTop: 3 },
-  txAmount: { fontSize: 14.5, fontWeight: '800' },
-  availBanner: {
+  profileInitial: { fontFamily: Fonts.displayBold, fontSize: 16, color: Colors.white },
+
+  heroBalanceCard: {
+    backgroundColor: Colors.bgDark,
+    borderRadius: Radii.xl,
+    padding: 22,
+    ...Shadows.elevated,
+  },
+  heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  heroLabel: { fontFamily: Fonts.medium, fontSize: 13, color: 'rgba(255,255,255,0.7)' },
+  standardChip: {
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radii.pill,
+  },
+  standardChipText: { fontFamily: Fonts.semi, fontSize: 11, color: '#FDE68A' },
+  heroBalance: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 32,
+    color: Colors.white,
+    letterSpacing: -0.8,
+    marginTop: 10,
+    fontVariant: ['tabular-nums'],
+  },
+  heroActionRow: { flexDirection: 'row', gap: 10, marginTop: 20 },
+  heroPrimaryBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: Colors.primary,
+    paddingVertical: 11,
+    borderRadius: Radii.md,
+  },
+  heroPrimaryBtnText: { fontFamily: Fonts.semi, fontSize: 13.5, color: Colors.white },
+  heroGhostBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    paddingVertical: 11,
+    borderRadius: Radii.md,
+  },
+  heroGhostBtnText: { fontFamily: Fonts.semi, fontSize: 13.5, color: Colors.white },
+
+  actionsRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+  quickBtn: { flex: 1, alignItems: 'center', gap: 8 },
+  quickIcon: {
+    width: 54,
+    height: 54,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Shadows.card,
+  },
+  quickLabel: { fontFamily: Fonts.semi, fontSize: 12, color: Colors.textSecondary },
+
+  seeAll: { fontFamily: Fonts.semi, fontSize: 13, color: Colors.primary },
+  vaultRow: { flexDirection: 'row', gap: 12 },
+  vaultCard: { flex: 1, padding: 16 },
+  vaultHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
+  vaultIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  vaultName: { fontFamily: Fonts.semi, fontSize: 13, color: Colors.textSecondary, flex: 1 },
+  vaultGrams: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 22,
+    color: Colors.textMain,
+    letterSpacing: -0.4,
+    fontVariant: ['tabular-nums'],
+  },
+  vaultFooter: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: Colors.divider, gap: 3 },
+  vaultLine: { fontFamily: Fonts.medium, fontSize: 12, color: Colors.textMuted },
+
+  txRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 12 },
+  txDivider: { borderBottomWidth: 1, borderBottomColor: Colors.divider },
+  txAvatar: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  txTitle: { fontFamily: Fonts.semi, fontSize: 14, color: Colors.textMain },
+  txSub: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textMuted, marginTop: 2 },
+  txAmount: { fontFamily: Fonts.displaySemi, fontSize: 15, fontVariant: ['tabular-nums'] },
+
+  availBox: {
     backgroundColor: Colors.successSoft,
-    padding: 14,
+    padding: 16,
     borderRadius: Radii.md,
     alignItems: 'center',
     marginBottom: 16,
   },
-  availBannerLabel: { fontSize: 12, fontWeight: '700', color: Colors.success, textTransform: 'uppercase' },
-  availBannerVal: { fontSize: 22, fontWeight: '800', color: Colors.success, marginTop: 2 },
+  availLabel: { fontFamily: Fonts.semi, fontSize: 12, color: Colors.success },
+  availVal: { fontFamily: Fonts.displayBold, fontSize: 24, color: Colors.success, marginTop: 4 },
 });

@@ -6,7 +6,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useApp } from '../../src/context/AppContext';
 import { roleDisplay } from '../../src/lib/format';
 import { AppButton, Badge, Card } from '../../src/components/UI';
-import { Colors, Radii } from '../../src/theme';
+import { Colors, Fonts } from '../../src/theme';
 
 interface MenuItem {
   label: string;
@@ -27,13 +27,13 @@ export default function MoreScreen() {
       label: 'Keepers Vault',
       subtitle: 'Safe-keep deposits, liquidations & smelting',
       icon: 'inventory-2',
-      color: Colors.gold,
-      bg: Colors.warningSoft,
+      color: Colors.goldBright,
+      bg: Colors.goldSoft,
       route: '/keepers',
     },
     {
       label: 'Expenditures',
-      subtitle: 'Log daily operational expenses & refunds',
+      subtitle: 'Daily expenses & void refunds',
       icon: 'receipt-long',
       color: Colors.danger,
       bg: Colors.dangerSoft,
@@ -45,24 +45,24 @@ export default function MoreScreen() {
     ? []
     : [
         {
-          label: 'Loans Management',
-          subtitle: 'Active & settled loans, repayments & offsets',
+          label: 'Loans',
+          subtitle: 'Active loans, repayments & collateral',
           icon: 'account-balance-wallet',
-          color: '#7C3AED',
-          bg: '#EDE9FE',
+          color: Colors.purple,
+          bg: Colors.purpleSoft,
           route: '/loans',
         },
         {
-          label: 'Capital Ledger & Vault',
-          subtitle: 'Physical vault, hold queue & market sales',
-          icon: 'menu-book',
+          label: 'Vault & Market Sales',
+          subtitle: 'Physical vault, hold queue & conversions',
+          icon: 'diamond',
           color: Colors.primary,
           bg: Colors.primarySoft,
           route: '/ledger',
         },
         {
-          label: 'Transactions History',
-          subtitle: 'Full cash ledger history & filters',
+          label: 'Cash Ledger',
+          subtitle: 'Complete transaction history',
           icon: 'sync-alt',
           color: Colors.success,
           bg: Colors.successSoft,
@@ -70,79 +70,71 @@ export default function MoreScreen() {
         },
       ];
 
+  const adminItems: MenuItem[] = isAdmin
+    ? [
+        {
+          label: 'Team & Admins',
+          subtitle: 'Manage staff & salesperson accounts',
+          icon: 'admin-panel-settings',
+          color: Colors.goldBright,
+          bg: Colors.goldSoft,
+          route: '/users',
+        },
+        {
+          label: 'Audit Trail',
+          subtitle: 'Immutable log of system activity',
+          icon: 'shield',
+          color: Colors.bgDark,
+          bg: Colors.bgSubtle,
+          route: '/audit',
+        },
+      ]
+    : [];
+
   const preferences: MenuItem[] = [
-    {
-      label: 'My Profile',
-      subtitle: 'Update name, username & password',
-      icon: 'manage-accounts',
-      color: Colors.primary,
-      bg: Colors.primarySoft,
-      route: '/profile',
-    },
     ...(isAdmin
       ? [
           {
             label: 'System Settings',
-            subtitle: 'Company branding, logo, formula & server URL',
-            icon: 'settings' as const,
-            color: Colors.gold,
-            bg: Colors.warningSoft,
+            subtitle: 'Branding, logo, formula & server URL',
+            icon: 'tune' as const,
+            color: Colors.primary,
+            bg: Colors.primarySoft,
             route: '/settings',
           },
         ]
       : []),
     {
       label: 'Help & Formulas',
-      subtitle: 'User guide, Mayrocy vs NWDGC formulas',
-      icon: 'help',
-      color: '#0284C7',
-      bg: '#E0F2FE',
+      subtitle: 'Mayrocy vs NWDGC formulas & guide',
+      icon: 'help-outline',
+      color: Colors.info,
+      bg: Colors.infoSoft,
       route: '/help',
     },
   ];
 
-  const adminItems: MenuItem[] = isAdmin
-    ? [
-        {
-          label: 'System Admins & Staff',
-          subtitle: 'Create accounts & manage access',
-          icon: 'admin-panel-settings',
-          color: '#D97706',
-          bg: '#FEF3C7',
-          route: '/users',
-        },
-        {
-          label: 'Global Audit Trail',
-          subtitle: 'Immutable log of all user actions',
-          icon: 'shield',
-          color: '#0F172A',
-          bg: '#E2E8F0',
-          route: '/audit',
-        },
-      ]
-    : [];
-
   const renderSection = (title: string, items: MenuItem[]) => {
     if (items.length === 0) return null;
     return (
-      <View style={{ marginBottom: 18 }}>
+      <View style={styles.section}>
         <Text style={styles.sectionTitle}>{title}</Text>
-        <Card style={{ padding: 0, overflow: 'hidden' }}>
+        <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
           {items.map((item, idx) => (
             <TouchableOpacity
               key={item.route}
-              activeOpacity={0.75}
+              activeOpacity={0.74}
               onPress={() => router.push(item.route as any)}
               style={[styles.menuRow, idx < items.length - 1 && styles.menuDivider]}
             >
               <View style={[styles.iconBox, { backgroundColor: item.bg }]}>
-                <MaterialIcons name={item.icon} size={21} color={item.color} />
+                <MaterialIcons name={item.icon} size={20} color={item.color} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.menuLabel}>{item.label}</Text>
                 <Text style={styles.menuSub}>{item.subtitle}</Text>
               </View>
-              <MaterialIcons name="chevron-right" size={22} color={Colors.textLight} />
+              <MaterialIcons name="chevron-right" size={20} color={Colors.textLight} />
             </TouchableOpacity>
           ))}
         </Card>
@@ -151,20 +143,19 @@ export default function MoreScreen() {
   };
 
   const confirmLogout = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out of Qwik Gold?', [
+    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign Out', style: 'destructive', onPress: () => logout() },
     ]);
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {renderSection('Operations', operations)}
-      {renderSection('Finance & Vault', finance)}
-      {renderSection('Administration', adminItems)}
-      {renderSection('Preferences', preferences)}
-
-      {/* Bottom User Role Card (mirrors web sidebar footer) */}
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Profile & Role Header Card */}
       <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/profile')}>
         <Card style={styles.userCard}>
           <View style={styles.userAvatar}>
@@ -174,20 +165,25 @@ export default function MoreScreen() {
             <Text style={styles.userName} numberOfLines={1}>
               {user?.name || 'User'}
             </Text>
-            <View style={{ marginTop: 4 }}>
+            <View style={{ marginTop: 5 }}>
               <Badge label={roleMeta.label} icon={roleMeta.icon} color={roleMeta.color} bg={roleMeta.bg} />
             </View>
           </View>
-          <MaterialIcons name="chevron-right" size={22} color={Colors.textMuted} />
+          <MaterialIcons name="chevron-right" size={22} color={Colors.textLight} />
         </Card>
       </TouchableOpacity>
+
+      {renderSection('Operations', operations)}
+      {renderSection('Finance & Vault', finance)}
+      {renderSection('Administration', adminItems)}
+      {renderSection('Preferences', preferences)}
 
       <AppButton
         title="Sign Out"
         icon="logout"
-        variant="danger"
+        variant="outline"
         onPress={confirmLogout}
-        style={{ marginTop: 14 }}
+        style={{ marginTop: 6 }}
       />
     </ScrollView>
   );
@@ -195,30 +191,28 @@ export default function MoreScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bgMain },
-  content: { padding: 16, paddingBottom: 40 },
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: Colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.7,
-    marginBottom: 8,
-    marginLeft: 4,
-  },
-  menuRow: { flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12 },
-  menuDivider: { borderBottomWidth: 1, borderBottomColor: Colors.borderLight },
-  iconBox: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  menuLabel: { fontSize: 15, fontWeight: '700', color: Colors.textMain },
-  menuSub: { fontSize: 12, color: Colors.textMuted, marginTop: 2 },
-  userCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 40, gap: 20 },
+  userCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18 },
   userAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: Colors.primary,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: Colors.bgDark,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  userInitial: { fontSize: 18, fontWeight: '800', color: Colors.white },
-  userName: { fontSize: 15.5, fontWeight: '800', color: Colors.textMain },
+  userInitial: { fontFamily: Fonts.displayBold, fontSize: 19, color: Colors.white },
+  userName: { fontFamily: Fonts.displaySemi, fontSize: 17, color: Colors.textMain },
+  section: { gap: 8 },
+  sectionTitle: {
+    fontFamily: Fonts.semi,
+    fontSize: 12.5,
+    color: Colors.textMuted,
+    marginLeft: 4,
+  },
+  menuRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 14 },
+  menuDivider: { borderBottomWidth: 1, borderBottomColor: Colors.divider },
+  iconBox: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  menuLabel: { fontFamily: Fonts.semi, fontSize: 15, color: Colors.textMain },
+  menuSub: { fontFamily: Fonts.regular, fontSize: 12.5, color: Colors.textMuted, marginTop: 2 },
 });

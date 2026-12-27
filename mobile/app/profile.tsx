@@ -5,7 +5,7 @@ import { useApp } from '../src/context/AppContext';
 import { api } from '../src/lib/api';
 import { roleDisplay } from '../src/lib/format';
 import { AppButton, Badge, Card, InputField } from '../src/components/UI';
-import { Colors } from '../src/theme';
+import { Colors, Fonts } from '../src/theme';
 import { AuthUser } from '../src/types';
 
 export default function ProfileScreen() {
@@ -74,34 +74,47 @@ export default function ProfileScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
       <Card style={styles.heroCard}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{(name || user?.name || 'U').charAt(0).toUpperCase()}</Text>
         </View>
         <Text style={styles.name}>{name || user?.name}</Text>
         <Text style={styles.username}>@{username || user?.username || 'user'}</Text>
-        <View style={{ marginTop: 8 }}>
+        <View style={{ marginTop: 10 }}>
           <Badge label={roleMeta.label} icon={roleMeta.icon} color={roleMeta.color} bg={roleMeta.bg} />
         </View>
       </Card>
 
       <Card style={styles.card}>
         <Text style={styles.cardTitle}>Account Details</Text>
-        <InputField label="Full Name" required value={name} onChangeText={setName} containerStyle={{ marginTop: 12 }} />
+        <Text style={styles.cardSub}>Update your display name and login handle.</Text>
+        <InputField
+          label="Full Name"
+          required
+          value={name}
+          onChangeText={setName}
+          containerStyle={{ marginTop: 16 }}
+        />
         <InputField label="Username" required autoCapitalize="none" value={username} onChangeText={setUsername} />
         <AppButton title="Save Profile" icon="save" loading={savingProfile} onPress={handleSaveProfile} />
       </Card>
 
       <Card style={styles.card}>
-        <Text style={styles.cardTitle}>Change Password</Text>
+        <Text style={styles.cardTitle}>Security</Text>
+        <Text style={styles.cardSub}>Use a strong password of at least 6 characters.</Text>
         <InputField
           label="Current Password"
           required
           secureTextEntry
           value={currentPassword}
           onChangeText={setCurrentPassword}
-          containerStyle={{ marginTop: 12 }}
+          containerStyle={{ marginTop: 16 }}
         />
         <InputField label="New Password" required secureTextEntry value={newPassword} onChangeText={setNewPassword} />
         <InputField
@@ -111,7 +124,13 @@ export default function ProfileScreen() {
           value={confirmPassword}
           onChangeText={setConfirmPassword}
         />
-        <AppButton title="Update Password" icon="lock" variant="outline" loading={savingPwd} onPress={handleChangePassword} />
+        <AppButton
+          title="Update Password"
+          icon="lock"
+          variant="outline"
+          loading={savingPwd}
+          onPress={handleChangePassword}
+        />
       </Card>
     </ScrollView>
   );
@@ -119,12 +138,21 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bgMain },
-  content: { padding: 16, paddingBottom: 36, gap: 14 },
-  heroCard: { padding: 20, alignItems: 'center' },
-  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
-  avatarText: { fontSize: 26, fontWeight: '800', color: Colors.white },
-  name: { fontSize: 19, fontWeight: '800', color: Colors.textMain },
-  username: { fontSize: 13, color: Colors.textMuted, marginTop: 2 },
-  card: { padding: 18 },
-  cardTitle: { fontSize: 16, fontWeight: '800', color: Colors.textMain },
+  content: { padding: 20, paddingBottom: 40, gap: 16 },
+  heroCard: { padding: 24, alignItems: 'center' },
+  avatar: {
+    width: 68,
+    height: 68,
+    borderRadius: 22,
+    backgroundColor: Colors.bgDark,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  avatarText: { fontFamily: Fonts.displayBold, fontSize: 26, color: Colors.white },
+  name: { fontFamily: Fonts.displayBold, fontSize: 20, color: Colors.textMain, letterSpacing: -0.3 },
+  username: { fontFamily: Fonts.regular, fontSize: 13.5, color: Colors.textMuted, marginTop: 2 },
+  card: { padding: 20 },
+  cardTitle: { fontFamily: Fonts.displaySemi, fontSize: 17, color: Colors.textMain, letterSpacing: -0.3 },
+  cardSub: { fontFamily: Fonts.regular, fontSize: 13, color: Colors.textMuted, marginTop: 3 },
 });

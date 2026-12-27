@@ -1,29 +1,21 @@
 // app/(tabs)/customers.tsx
 import React, { useCallback, useMemo, useState } from 'react';
-import {
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useApp } from '../../src/context/AppContext';
 import { api } from '../../src/lib/api';
 import {
   AppButton,
-  Badge,
   Card,
   EmptyState,
   InputField,
   LoadingView,
+  SearchBar,
   SegmentedControl,
   SheetModal,
 } from '../../src/components/UI';
-import { Colors, Radii } from '../../src/theme';
+import { Colors, Fonts } from '../../src/theme';
 import { CustomerItem } from '../../src/types';
 
 export default function CustomersScreen() {
@@ -36,7 +28,6 @@ export default function CustomersScreen() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'keeper' | 'individual' | 'group'>('all');
 
-  // Create / Edit Modal
   const [modalVisible, setModalVisible] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [name, setName] = useState('');
@@ -47,19 +38,22 @@ export default function CustomersScreen() {
   const [address, setAddress] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const loadCustomers = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-    try {
-      const data = await api.get<CustomerItem[]>('/customers/list.php');
-      setCustomers(Array.isArray(data) ? data : []);
-    } catch (err: any) {
-      showToast(err?.message || 'Failed to load customers', 'error');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [showToast]);
+  const loadCustomers = useCallback(
+    async (isRefresh = false) => {
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      try {
+        const data = await api.get<CustomerItem[]>('/customers/list.php');
+        setCustomers(Array.isArray(data) ? data : []);
+      } catch (err: any) {
+        showToast(err?.message || 'Failed to load customers', 'error');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [showToast]
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -104,10 +98,7 @@ export default function CustomersScreen() {
   };
 
   const handleSave = async () => {
-    if (!name.trim() || !phone.trim()) {
-      showToast('Name and phone number are required', 'error');
-      return;
-    }
+    if (!name.trim() || !phone.trim()) return showToast('Name and phone number are required', 'error');
     setSubmitting(true);
     try {
       if (editingId) {
@@ -131,7 +122,7 @@ export default function CustomersScreen() {
           email: email.trim() || null,
           address: address.trim() || null,
         });
-        showToast('Customer created successfully', 'success');
+        showToast('Customer added', 'success');
       }
       setModalVisible(false);
       loadCustomers(true);
@@ -147,20 +138,11 @@ export default function CustomersScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.toolbar}>
-        <View style={styles.searchBox}>
-          <MaterialIcons name="search" size={19} color={Colors.textMuted} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search name, phone, ID..."
-            placeholderTextColor={Colors.textLight}
-            value={search}
-            onChangeText={setSearch}
-          />
-        </View>
-        <AppButton title="Add" icon="person-add" compact onPress={openCreate} />
+        <SearchBar value={search} onChangeText={setSearch} placeholder="Search name, phone, ID..." />
+        <AppButton title="Add" icon="person-add" compact onPress={openCreate} style={{ height: 44 }} />
       </View>
 
-      <View style={{ paddingHorizontal: 14, paddingBottom: 8 }}>
+      <View style={{ paddingHorizontal: 20, paddingBottom: 12 }}>
         <SegmentedControl
           value={filter}
           onChange={setFilter}
@@ -177,40 +159,46 @@ export default function CustomersScreen() {
         data={filtered}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadCustomers(true)} tintColor={Colors.primary} />}
-        ListEmptyComponent={<EmptyState icon="group" title="No customers found" />}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={() => loadCustomers(true)} tintColor={Colors.primary} />
+        }
+        ListEmptyComponent={<EmptyState icon="people-outline" title="No customers found" />}
         renderItem={({ item }) => {
           const isKeeper = item.type === 'keeper';
           const initial = (item.name || 'C').charAt(0).toUpperCase();
           return (
             <TouchableOpacity
-              activeOpacity={0.78}
+              activeOpacity={0.76}
               onPress={() => router.push({ pathname: '/customer/[id]', params: { id: String(item.id) } })}
             >
               <Card style={styles.rowCard}>
                 <View style={styles.rowInner}>
-                  <View style={[styles.avatar, { backgroundColor: isKeeper ? Colors.warningSoft : Colors.primarySoft }]}>
-                    <Text style={[styles.avatarText, { color: isKeeper ? Colors.gold : Colors.primary }]}>
+                  <View
+                    style={[
+                      styles.avatar,
+                      { backgroundColor: isKeeper ? Colors.goldSoft : Colors.primarySoft },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.avatarText,
+                        { color: isKeeper ? Colors.goldBright : Colors.primary },
+                      ]}
+                    >
                       {initial}
                     </Text>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Text style={styles.name} numberOfLines={1}>
-                        {item.name}
-                      </Text>
-                    </View>
-                    <Text style={styles.meta} numberOfLines={1}>
-                      {item.phone || 'No phone'}
-                      {item.customer_uid ? ` · ${item.customer_uid}` : ''}
+                    <Text style={styles.name} numberOfLines={1}>
+                      {item.name}
                     </Text>
-                    <View style={{ marginTop: 6 }}>
-                      <Badge
-                        label={item.type.toUpperCase()}
-                        color={isKeeper ? Colors.gold : item.type === 'group' ? '#7C3AED' : Colors.primary}
-                        bg={isKeeper ? Colors.warningSoft : item.type === 'group' ? '#EDE9FE' : Colors.primarySoft}
-                      />
-                    </View>
+                    <Text style={styles.meta} numberOfLines={1}>
+                      {item.phone || 'No phone'} ·{' '}
+                      <Text style={{ color: isKeeper ? Colors.goldBright : Colors.textMuted, fontFamily: Fonts.semi }}>
+                        {isKeeper ? 'Keeper' : item.type === 'group' ? 'Group' : 'Individual'}
+                      </Text>
+                    </Text>
                   </View>
                   <TouchableOpacity
                     onPress={(e) => {
@@ -220,9 +208,9 @@ export default function CustomersScreen() {
                     style={styles.editBtn}
                     hitSlop={8}
                   >
-                    <MaterialIcons name="edit" size={18} color={Colors.textMuted} />
+                    <MaterialIcons name="edit" size={17} color={Colors.textMuted} />
                   </TouchableOpacity>
-                  <MaterialIcons name="chevron-right" size={22} color={Colors.textLight} />
+                  <MaterialIcons name="chevron-right" size={20} color={Colors.textLight} />
                 </View>
               </Card>
             </TouchableOpacity>
@@ -232,7 +220,7 @@ export default function CustomersScreen() {
 
       <SheetModal
         visible={modalVisible}
-        title={editingId ? 'Edit Customer' : 'Register New Customer'}
+        title={editingId ? 'Edit Customer' : 'Register Customer'}
         onClose={() => setModalVisible(false)}
       >
         <InputField label="Full Name" required placeholder="e.g. Kwame Mensah" value={name} onChangeText={setName} />
@@ -245,7 +233,7 @@ export default function CustomersScreen() {
           onChangeText={setPhone}
         />
         {!editingId && (
-          <View style={{ marginBottom: 14 }}>
+          <View style={{ marginBottom: 16 }}>
             <Text style={styles.label}>Account Type</Text>
             <SegmentedControl
               value={type}
@@ -258,21 +246,9 @@ export default function CustomersScreen() {
             />
           </View>
         )}
-        <InputField
-          label="Business / Syndicate Name"
-          placeholder="Optional"
-          value={businessName}
-          onChangeText={setBusinessName}
-        />
-        <InputField
-          label="Email Address"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          placeholder="Optional"
-          value={email}
-          onChangeText={setEmail}
-        />
-        <InputField label="Address / Location" placeholder="Optional" value={address} onChangeText={setAddress} />
+        <InputField label="Business / Syndicate" placeholder="Optional" value={businessName} onChangeText={setBusinessName} />
+        <InputField label="Email" keyboardType="email-address" autoCapitalize="none" placeholder="Optional" value={email} onChangeText={setEmail} />
+        <InputField label="Address" placeholder="Optional" value={address} onChangeText={setAddress} />
 
         <AppButton
           title={editingId ? 'Save Changes' : 'Create Customer'}
@@ -287,26 +263,14 @@ export default function CustomersScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bgMain },
-  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, paddingBottom: 10 },
-  searchBox: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.white,
-    borderRadius: Radii.pill,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    paddingHorizontal: 12,
-    gap: 8,
-  },
-  searchInput: { flex: 1, paddingVertical: 9, fontSize: 14, color: Colors.textMain },
-  listContent: { padding: 14, paddingTop: 4, gap: 10, paddingBottom: 30 },
-  rowCard: { padding: 14 },
-  rowInner: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: 18, fontWeight: '800' },
-  name: { fontSize: 15, fontWeight: '800', color: Colors.textMain, flexShrink: 1 },
-  meta: { fontSize: 12.5, color: Colors.textMuted, marginTop: 2 },
-  editBtn: { padding: 6, borderRadius: 8, backgroundColor: Colors.bgSubtle },
-  label: { fontSize: 12, fontWeight: '700', color: Colors.textSecondary, textTransform: 'uppercase', marginBottom: 6 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingTop: 6, paddingBottom: 12 },
+  listContent: { paddingHorizontal: 20, paddingTop: 2, gap: 12, paddingBottom: 32 },
+  rowCard: { padding: 16 },
+  rowInner: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  avatar: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontFamily: Fonts.displayBold, fontSize: 17 },
+  name: { fontFamily: Fonts.semi, fontSize: 15.5, color: Colors.textMain },
+  meta: { fontFamily: Fonts.regular, fontSize: 12.5, color: Colors.textMuted, marginTop: 3 },
+  editBtn: { width: 34, height: 34, borderRadius: 10, backgroundColor: Colors.bgSubtle, alignItems: 'center', justifyContent: 'center' },
+  label: { fontFamily: Fonts.semi, fontSize: 13, color: Colors.textSecondary, marginBottom: 8 },
 });
