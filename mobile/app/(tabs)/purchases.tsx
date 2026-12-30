@@ -327,6 +327,7 @@ export default function PurchasesScreen() {
       <SheetModal
         visible={wizardVisible}
         title={`New Purchase · Step ${step} of 3`}
+        dismissOnBackdrop={false}
         onClose={() => setWizardVisible(false)}
       >
         {step === 1 && (

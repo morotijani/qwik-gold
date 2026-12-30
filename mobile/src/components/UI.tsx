@@ -274,20 +274,29 @@ export function SheetModal({
   visible,
   title,
   onClose,
+  dismissOnBackdrop = true,
   children,
 }: {
   visible: boolean;
   title: string;
   onClose: () => void;
+  dismissOnBackdrop?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={dismissOnBackdrop ? onClose : () => {}}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.modalBackdrop}
       >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        {dismissOnBackdrop ? (
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        ) : null}
         <View style={styles.modalSheet}>
           <View style={styles.dragHandleWrap}>
             <View style={styles.dragHandle} />
