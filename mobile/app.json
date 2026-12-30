@@ -14,7 +14,7 @@
     "android": {
       "package": "com.qwikgold.mobile",
       "adaptiveIcon": {
-        "backgroundColor": "#F7F7F4",
+        "backgroundColor": "#0F172A",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -32,8 +32,9 @@
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#F7F7F4"
+          "backgroundColor": "#0F172A"
         }
       ]
     ],
