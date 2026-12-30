@@ -93,7 +93,17 @@ try {
             $balanceStmt = $pdo->query("SELECT running_balance FROM capital_ledger ORDER BY id DESC LIMIT 1 FOR UPDATE");
             $lastLedger = $balanceStmt->fetch();
             $currentBalance = $lastLedger ? (float)$lastLedger['running_balance'] : 0.0;
-            
+
+            if ($currentBalance + 0.0001 < $changeDue) {
+                $pdo->rollBack();
+                sendResponse(
+                    'error',
+                    "Insufficient Available Liquidity to pay borrower balance. Available: GH₵ " . number_format($currentBalance, 2) . ", Balance due: GH₵ " . number_format($changeDue, 2) . ".",
+                    [],
+                    400
+                );
+            }
+
             $deduction = -1 * abs($changeDue);
             $newBalance = $currentBalance + $deduction;
 
