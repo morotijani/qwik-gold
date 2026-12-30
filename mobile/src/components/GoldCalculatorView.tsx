@@ -21,7 +21,7 @@ import { GoldType } from '../types';
 interface GoldCalculatorViewProps {
   primaryLabel: string;
   primaryIcon: keyof typeof MaterialIcons.glyphMap;
-  primaryVariant?: 'primary' | 'dark';
+  primaryVariant?: 'primary' | 'blue' | 'dark';
   onPrimaryAction: (prefill: PurchasePrefill) => void;
   footer?: React.ReactNode;
 }
@@ -40,10 +40,11 @@ export function GoldCalculatorView({
   const [volume, setVolume] = useState('');
   const [pricePound, setPricePound] = useState('');
   const [priceBlade, setPriceBlade] = useState('');
+  const [focusedField, setFocusedField] = useState<string | null>(null);
 
   const discountPercent = settings.purity_discount_percent ?? 0.7;
   const formula = settings.calculation_formula || 'mayrocy';
-  const formulaLabel = formula === 'nwdgc' ? 'NWDGC Legacy' : 'Mayrocy Standard';
+  const formulaLabel = formula === 'nwdgc' ? 'NWDGC' : 'Mayrocy';
 
   const refined = useMemo(
     () =>
@@ -79,6 +80,7 @@ export function GoldCalculatorView({
   const showLowKaratWarning =
     goldType === 'refined' && refined.density > 0 && refined.payableKarat > 0 && refined.payableKarat < 14;
   const showHighDensityWarning = goldType === 'refined' && refined.density > 19.32;
+  const hasInputs = Boolean(weight || volume || pricePound || priceBlade);
 
   return (
     <KeyboardAvoidingView
@@ -90,25 +92,170 @@ export function GoldCalculatorView({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Mode Switcher + Clear */}
+        {/* PayPal Pill Switcher + Soft Reset Circle */}
         <View style={styles.topBar}>
           <SegmentedControl
             value={goldType}
             onChange={setGoldType}
             options={[
-              { label: 'Refined', value: 'refined' },
+              { label: 'Refined Gold', value: 'refined' },
               { label: 'Gold Balls', value: 'balls' },
             ]}
             style={{ flex: 1 }}
           />
-          <TouchableOpacity onPress={handleReset} style={styles.clearBtn} activeOpacity={0.7}>
-            <MaterialIcons name="refresh" size={18} color={Colors.textSecondary} />
-          </TouchableOpacity>
+          {hasInputs ? (
+            <TouchableOpacity onPress={handleReset} style={styles.clearBtn} activeOpacity={0.75}>
+              <MaterialIcons name="refresh" size={19} color={Colors.textMain} />
+            </TouchableOpacity>
+          ) : null}
         </View>
 
-        {/* Clean Summary Metrics Sheet */}
+        {/* Clean PayPal Hero Payout Card */}
+        <Card style={styles.heroCard}>
+          <View style={styles.heroTopRow}>
+            <View style={styles.heroBadge}>
+              <View style={styles.heroBadgeDot} />
+              <Text style={styles.heroBadgeText}>
+                {goldType === 'refined'
+                  ? `${formatNum(discountPercent, 1)}% Purity Discount`
+                  : 'Gold Balls Valuation'}
+              </Text>
+            </View>
+            <Text style={styles.formulaChip}>{formulaLabel}</Text>
+          </View>
+
+          <Text style={styles.payoutHero} numberOfLines={1} adjustsFontSizeToFit>
+            {formatGHS(goldType === 'refined' ? refined.totalPayout : balls.totalPayout)}
+          </Text>
+
+          {goldType === 'refined' ? (
+            <View style={styles.heroFooter}>
+              <Text style={styles.heroMeta}>
+                {refined.purityPercent.toFixed(2)}% purity · {refined.payableKarat.toFixed(2)} kt
+                {refined.discountSaved > 0 ? ` · −${formatGHS(refined.discountSaved)}` : ''}
+              </Text>
+              {discountPercent > 0 && (
+                <View style={styles.withoutDiscPill}>
+                  <Text style={styles.withoutDiscLabel}>Without discount</Text>
+                  <Text style={styles.withoutDiscVal}>
+                    {formatGHS(refined.grossPayout)}{' '}
+                    <Text style={styles.withoutDiscSub}>({refined.rawKarat.toFixed(2)} kt)</Text>
+                  </Text>
+                </View>
+              )}
+            </View>
+          ) : (
+            <Text style={styles.heroMeta}>
+              {balls.totalBlades.toFixed(2)} blades · {balls.pounds} lbs {balls.blades} bld {balls.matches} mtc
+            </Text>
+          )}
+        </Card>
+
+        {/* Soft Spacious Inputs with PayPal Cobalt Focus Ring */}
+        {goldType === 'refined' ? (
+          <View style={styles.inputRow3}>
+            <View style={[styles.inputTile, focusedField === 'weight' && styles.inputTileFocused]}>
+              <Text style={[styles.inputTileLabel, focusedField === 'weight' && styles.inputTileLabelFocused]}>
+                Weight (top)
+              </Text>
+              <TextInput
+                style={styles.inputTileField}
+                keyboardType="decimal-pad"
+                placeholder="0.00"
+                placeholderTextColor={Colors.textLight}
+                value={weight}
+                onChangeText={setWeight}
+                onFocus={() => setFocusedField('weight')}
+                onBlur={() => setFocusedField(null)}
+              />
+            </View>
+
+            <View style={[styles.inputTile, focusedField === 'volume' && styles.inputTileFocused]}>
+              <Text style={[styles.inputTileLabel, focusedField === 'volume' && styles.inputTileLabelFocused]}>
+                Water (down)
+              </Text>
+              <TextInput
+                style={styles.inputTileField}
+                keyboardType="decimal-pad"
+                placeholder="0.00"
+                placeholderTextColor={Colors.textLight}
+                value={volume}
+                onChangeText={setVolume}
+                onFocus={() => setFocusedField('volume')}
+                onBlur={() => setFocusedField(null)}
+              />
+            </View>
+
+            <View style={[styles.inputTile, { flex: 1.25 }, focusedField === 'price' && styles.inputTileFocused]}>
+              <Text style={[styles.inputTileLabel, focusedField === 'price' && styles.inputTileLabelFocused]}>
+                Price (23kt)
+              </Text>
+              <TextInput
+                style={styles.inputTileField}
+                keyboardType="decimal-pad"
+                placeholder="0"
+                placeholderTextColor={Colors.textLight}
+                value={pricePound}
+                onChangeText={setPricePound}
+                onFocus={() => setFocusedField('price')}
+                onBlur={() => setFocusedField(null)}
+              />
+            </View>
+          </View>
+        ) : (
+          <View style={styles.inputRow3}>
+            <View style={[styles.inputTile, focusedField === 'weight' && styles.inputTileFocused]}>
+              <Text style={[styles.inputTileLabel, focusedField === 'weight' && styles.inputTileLabelFocused]}>
+                Weight (g)
+              </Text>
+              <TextInput
+                style={styles.inputTileField}
+                keyboardType="decimal-pad"
+                placeholder="0.00"
+                placeholderTextColor={Colors.textLight}
+                value={weight}
+                onChangeText={setWeight}
+                onFocus={() => setFocusedField('weight')}
+                onBlur={() => setFocusedField(null)}
+              />
+            </View>
+            <View style={[styles.inputTile, focusedField === 'blade' && styles.inputTileFocused]}>
+              <Text style={[styles.inputTileLabel, focusedField === 'blade' && styles.inputTileLabelFocused]}>
+                Price / Blade
+              </Text>
+              <TextInput
+                style={styles.inputTileField}
+                keyboardType="decimal-pad"
+                placeholder="0"
+                placeholderTextColor={Colors.textLight}
+                value={priceBlade}
+                onChangeText={setPriceBlade}
+                onFocus={() => setFocusedField('blade')}
+                onBlur={() => setFocusedField(null)}
+              />
+            </View>
+          </View>
+        )}
+
+        {showLowKaratWarning && (
+          <View style={styles.warnBox}>
+            <MaterialIcons name="error-outline" size={18} color={Colors.gold} />
+            <Text style={styles.warnText}>Low karat reading (&lt;14kt). Confirm sample before saving.</Text>
+          </View>
+        )}
+
+        {showHighDensityWarning && (
+          <View style={styles.warnBox}>
+            <MaterialIcons name="warning-amber" size={18} color={Colors.gold} />
+            <Text style={styles.warnText}>
+              Density above 19.26 — volume is very small for weight; karat capped at 24kt.
+            </Text>
+          </View>
+        )}
+
+        {/* Clean PayPal Assay Breakdown Sheet */}
         <Card style={styles.summaryCard}>
-          <Text style={styles.summaryCaption}>Calculated values · {formulaLabel}</Text>
+          <Text style={styles.summaryCaption}>Assay Breakdown</Text>
 
           {goldType === 'refined' ? (
             <View style={styles.metricList}>
@@ -130,7 +277,7 @@ export function GoldCalculatorView({
               {[
                 ['Weight', `${balls.grams.toFixed(2)} g`],
                 ['Total Blades', balls.totalBlades.toFixed(4)],
-                ['Pounds / Blades', `${balls.pounds} lbs · ${balls.blades} bld`],
+                ['Pounds & Blades', `${balls.pounds} lbs · ${balls.blades} bld`],
                 ['Matches Remaining', `${balls.matches}`],
               ].map(([k, v], i, arr) => (
                 <View key={k} style={[styles.metricRow, i < arr.length - 1 && styles.metricDivider]}>
@@ -141,116 +288,6 @@ export function GoldCalculatorView({
             </View>
           )}
         </Card>
-
-        {showLowKaratWarning && (
-          <View style={styles.warnBox}>
-            <MaterialIcons name="error-outline" size={18} color={Colors.gold} />
-            <Text style={styles.warnText}>Low karat reading (&lt;14kt). Confirm sample before saving.</Text>
-          </View>
-        )}
-
-        {showHighDensityWarning && (
-          <View style={styles.warnBox}>
-            <MaterialIcons name="warning-amber" size={18} color={Colors.gold} />
-            <Text style={styles.warnText}>
-              Density above 19.26 — volume is very small for weight; karat capped at 24kt.
-            </Text>
-          </View>
-        )}
-
-        {/* Spacious Clean Inputs */}
-        {goldType === 'refined' ? (
-          <View style={styles.inputRow3}>
-            <View style={styles.inputTile}>
-              <Text style={styles.inputTileLabel}>Weight (top)</Text>
-              <TextInput
-                style={styles.inputTileField}
-                keyboardType="decimal-pad"
-                placeholder="0.00"
-                placeholderTextColor={Colors.textLight}
-                value={weight}
-                onChangeText={setWeight}
-              />
-            </View>
-
-            <View style={styles.inputTile}>
-              <Text style={styles.inputTileLabel}>Water (down)</Text>
-              <TextInput
-                style={styles.inputTileField}
-                keyboardType="decimal-pad"
-                placeholder="0.00"
-                placeholderTextColor={Colors.textLight}
-                value={volume}
-                onChangeText={setVolume}
-              />
-            </View>
-
-            <View style={[styles.inputTile, { flex: 1.25 }]}>
-              <Text style={styles.inputTileLabel}>Price (23kt)</Text>
-              <TextInput
-                style={styles.inputTileField}
-                keyboardType="decimal-pad"
-                placeholder="0"
-                placeholderTextColor={Colors.textLight}
-                value={pricePound}
-                onChangeText={setPricePound}
-              />
-            </View>
-          </View>
-        ) : (
-          <View style={styles.inputRow3}>
-            <View style={styles.inputTile}>
-              <Text style={styles.inputTileLabel}>Weight (g)</Text>
-              <TextInput
-                style={styles.inputTileField}
-                keyboardType="decimal-pad"
-                placeholder="0.00"
-                placeholderTextColor={Colors.textLight}
-                value={weight}
-                onChangeText={setWeight}
-              />
-            </View>
-            <View style={styles.inputTile}>
-              <Text style={styles.inputTileLabel}>Price / Blade</Text>
-              <TextInput
-                style={styles.inputTileField}
-                keyboardType="decimal-pad"
-                placeholder="0"
-                placeholderTextColor={Colors.textLight}
-                value={priceBlade}
-                onChangeText={setPriceBlade}
-              />
-            </View>
-          </View>
-        )}
-
-        {/* Primary Payout Highlight Card (Warm Refined Gold Accent) */}
-        <View style={styles.payoutHighlight}>
-          <Text style={styles.payoutHeader}>
-            {goldType === 'refined'
-              ? `${formatNum(discountPercent, 1)}% Purity Discount Applied`
-              : 'Total Payable Amount'}
-          </Text>
-          <Text style={styles.payoutHero}>
-            {formatGHS(goldType === 'refined' ? refined.totalPayout : balls.totalPayout)}
-          </Text>
-          {goldType === 'refined' && (
-            <Text style={styles.payoutSub}>
-              {refined.purityPercent.toFixed(2)}% · −{formatGHS(refined.discountSaved)}
-            </Text>
-          )}
-        </View>
-
-        {/* Secondary Calm "Without discount" Comparison Card */}
-        {goldType === 'refined' && discountPercent > 0 && (
-          <View style={styles.noDiscCard}>
-            <Text style={styles.noDiscLabel}>Without discount</Text>
-            <Text style={styles.noDiscAmount}>{formatGHS(refined.grossPayout)}</Text>
-            <Text style={styles.noDiscMeta}>
-              {refined.rawPurity.toFixed(2)}% · {refined.rawKarat.toFixed(2)} kt
-            </Text>
-          </View>
-        )}
 
         <AppButton
           title={primaryLabel}
@@ -267,12 +304,12 @@ export function GoldCalculatorView({
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36, gap: 16 },
+  content: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 38, gap: 16 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   clearBtn: {
     width: 44,
     height: 44,
-    borderRadius: Radii.md,
+    borderRadius: 22,
     backgroundColor: Colors.white,
     borderWidth: 1,
     borderColor: Colors.borderLight,
@@ -280,26 +317,106 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...Shadows.card,
   },
-  summaryCard: { paddingVertical: 16, paddingHorizontal: 18 },
-  summaryCaption: {
+  heroCard: {
+    padding: 22,
+    borderRadius: Radii.xl,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  heroBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: Colors.goldSoft,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: Radii.pill,
+  },
+  heroBadgeDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: Colors.goldBright,
+  },
+  heroBadgeText: {
+    fontFamily: Fonts.semi,
+    fontSize: 12,
+    color: Colors.gold,
+  },
+  formulaChip: {
     fontFamily: Fonts.semi,
     fontSize: 12,
     color: Colors.textMuted,
-    marginBottom: 10,
   },
-  metricList: { gap: 2 },
-  metricRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 9,
-  },
-  metricDivider: { borderBottomWidth: 1, borderBottomColor: Colors.divider },
-  metricKey: { fontFamily: Fonts.medium, fontSize: 14, color: Colors.textSecondary },
-  metricVal: {
-    fontFamily: Fonts.displaySemi,
-    fontSize: 16,
+  payoutHero: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 38,
     color: Colors.textMain,
+    letterSpacing: -1.1,
+    fontVariant: ['tabular-nums'],
+  },
+  heroFooter: {
+    marginTop: 8,
+    gap: 12,
+  },
+  heroMeta: {
+    fontFamily: Fonts.medium,
+    fontSize: 13.5,
+    color: Colors.textMuted,
+    fontVariant: ['tabular-nums'],
+  },
+  withoutDiscPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: Colors.bgMain,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: Radii.md,
+  },
+  withoutDiscLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: 13,
+    color: Colors.textMuted,
+  },
+  withoutDiscVal: {
+    fontFamily: Fonts.displaySemi,
+    fontSize: 14.5,
+    color: Colors.textMain,
+    fontVariant: ['tabular-nums'],
+  },
+  withoutDiscSub: {
+    fontFamily: Fonts.regular,
+    fontSize: 12.5,
+    color: Colors.textMuted,
+  },
+  inputRow3: { flexDirection: 'row', gap: 10 },
+  inputTile: {
+    flex: 1,
+    backgroundColor: Colors.white,
+    borderRadius: Radii.md,
+    paddingHorizontal: 13,
+    paddingVertical: 12,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    ...Shadows.card,
+  },
+  inputTileFocused: {
+    borderColor: Colors.primary,
+    borderWidth: 2,
+    paddingHorizontal: 12.5,
+  },
+  inputTileLabel: { fontFamily: Fonts.semi, fontSize: 11.5, color: Colors.textMuted, marginBottom: 4 },
+  inputTileLabelFocused: { color: Colors.cobalt },
+  inputTileField: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 19,
+    color: Colors.textMain,
+    paddingVertical: 2,
     fontVariant: ['tabular-nums'],
   },
   warnBox: {
@@ -310,59 +427,29 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.goldBorder,
     borderRadius: Radii.md,
-    padding: 12,
+    padding: 13,
   },
-  warnText: { flex: 1, fontFamily: Fonts.medium, fontSize: 12.5, color: Colors.gold },
-  inputRow3: { flexDirection: 'row', gap: 10 },
-  inputTile: {
-    flex: 1,
-    backgroundColor: Colors.white,
-    borderRadius: Radii.md,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    ...Shadows.card,
-  },
-  inputTileLabel: { fontFamily: Fonts.semi, fontSize: 11.5, color: Colors.textMuted, marginBottom: 4 },
-  inputTileField: {
-    fontFamily: Fonts.displayBold,
-    fontSize: 18,
-    color: Colors.textMain,
-    paddingVertical: 2,
-    fontVariant: ['tabular-nums'],
-  },
-  payoutHighlight: {
-    backgroundColor: '#FEF7E0',
-    borderRadius: Radii.lg,
-    padding: 20,
-    borderWidth: 1.5,
-    borderColor: '#D97706',
-  },
-  payoutHeader: { fontFamily: Fonts.semi, fontSize: 13, color: '#92400E' },
-  payoutHero: {
-    fontFamily: Fonts.displayBold,
-    fontSize: 30,
-    color: Colors.bgDark,
-    letterSpacing: -0.6,
-    marginTop: 6,
-    fontVariant: ['tabular-nums'],
-  },
-  payoutSub: { fontFamily: Fonts.medium, fontSize: 13, color: '#92400E', marginTop: 4 },
-  noDiscCard: {
-    backgroundColor: Colors.white,
-    borderRadius: Radii.lg,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-  },
-  noDiscLabel: { fontFamily: Fonts.medium, fontSize: 13, color: Colors.textMuted },
-  noDiscAmount: {
+  warnText: { flex: 1, fontFamily: Fonts.medium, fontSize: 13, color: Colors.gold, lineHeight: 19 },
+  summaryCard: { paddingVertical: 18, paddingHorizontal: 20 },
+  summaryCaption: {
     fontFamily: Fonts.displaySemi,
-    fontSize: 22,
+    fontSize: 15,
     color: Colors.textMain,
-    marginTop: 4,
+    marginBottom: 8,
+  },
+  metricList: { gap: 0 },
+  metricRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 11,
+  },
+  metricDivider: { borderBottomWidth: 1, borderBottomColor: Colors.divider },
+  metricKey: { fontFamily: Fonts.medium, fontSize: 14.5, color: Colors.textSecondary },
+  metricVal: {
+    fontFamily: Fonts.displaySemi,
+    fontSize: 16,
+    color: Colors.textMain,
     fontVariant: ['tabular-nums'],
   },
-  noDiscMeta: { fontFamily: Fonts.regular, fontSize: 12.5, color: Colors.textMuted, marginTop: 3 },
 });

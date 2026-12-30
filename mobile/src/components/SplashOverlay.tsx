@@ -87,7 +87,7 @@ export function SplashOverlay({ ready, onFinish }: SplashOverlayProps) {
         </Animated.View>
       </View>
 
-      {/* Subtle footer attribution */}
+      {/* Footer attribution */}
       <Animated.View
         style={[
           styles.footer,

@@ -459,8 +459,8 @@ const styles = StyleSheet.create({
   },
   formulaCard: {
     marginTop: 14,
-    padding: 15,
-    borderRadius: Radii.md,
+    padding: 16,
+    borderRadius: Radii.lg,
     borderWidth: 1.5,
     borderColor: Colors.border,
     backgroundColor: Colors.bgMain,
@@ -497,13 +497,13 @@ const styles = StyleSheet.create({
   presetText: { fontFamily: Fonts.semi, fontSize: 12.5, color: Colors.textMain },
   sbInputsRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
   sandboxOut: {
-    backgroundColor: Colors.goldCardBg,
+    backgroundColor: Colors.bgMain,
     borderRadius: Radii.lg,
     padding: 18,
     borderWidth: 1,
-    borderColor: Colors.goldBorder,
+    borderColor: Colors.borderLight,
   },
-  sbLabel: { fontFamily: Fonts.semi, fontSize: 12.5, color: Colors.gold },
+  sbLabel: { fontFamily: Fonts.semi, fontSize: 12.5, color: Colors.textMuted },
   sbPayout: {
     fontFamily: Fonts.displayBold,
     fontSize: 28,

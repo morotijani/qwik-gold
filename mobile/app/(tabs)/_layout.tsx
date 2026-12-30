@@ -18,13 +18,13 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors.primary,
+        tabBarActiveTintColor: Colors.textMain,
         tabBarInactiveTintColor: Colors.textLight,
         tabBarStyle: {
           backgroundColor: Colors.white,
-          borderTopColor: Colors.borderLight,
+          borderTopColor: Colors.divider,
           borderTopWidth: 1,
-          height: 58 + bottomPad,
+          height: 60 + bottomPad,
           paddingBottom: bottomPad,
           paddingTop: 8,
         },
@@ -39,7 +39,7 @@ export default function TabsLayout() {
         headerTintColor: Colors.textMain,
         headerTitleStyle: {
           fontFamily: Fonts.displayBold,
-          fontSize: 20,
+          fontSize: 22,
           color: Colors.textMain,
         },
         headerTitleAlign: 'left',
@@ -52,7 +52,7 @@ export default function TabsLayout() {
           title: 'Home',
           headerTitle: settings.company_name || 'Qwik Gold',
           href: isSalesperson ? null : '/(tabs)',
-          tabBarIcon: ({ color, size }) => <MaterialIcons name="grid-view" size={size} color={String(color)} />,
+          tabBarIcon: ({ color, size }) => <MaterialIcons name="home-filled" size={size} color={String(color)} />,
         }}
       />
       <Tabs.Screen
@@ -67,14 +67,14 @@ export default function TabsLayout() {
         name="purchases"
         options={{
           title: 'Purchases',
-          headerTitle: 'Walk-In Purchases',
+          headerTitle: 'Purchases',
           tabBarIcon: ({ color, size }) => <MaterialIcons name="shopping-bag" size={size} color={String(color)} />,
         }}
       />
       <Tabs.Screen
         name="customers"
         options={{
-          title: 'Customers',
+          title: 'People',
           headerTitle: 'Customers',
           tabBarIcon: ({ color, size }) => <MaterialIcons name="people-outline" size={size} color={String(color)} />,
         }}

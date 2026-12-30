@@ -171,7 +171,7 @@ export default function TransactionsScreen() {
                 </View>
 
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={[styles.amount, { color: amt >= 0 ? Colors.success : Colors.danger }]}>
+                  <Text style={[styles.amount, { color: amt >= 0 ? Colors.success : Colors.textMain }]}>
                     {amt >= 0 ? '+' : ''}
                     {formatGHS(amt)}
                   </Text>
@@ -219,42 +219,44 @@ const styles = StyleSheet.create({
   listContent: { padding: 20, gap: 12, paddingBottom: 36 },
   headerWrap: { gap: 14, marginBottom: 4 },
   heroCard: {
-    backgroundColor: Colors.bgDark,
+    backgroundColor: Colors.white,
     borderRadius: Radii.xl,
-    padding: 20,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
     ...Shadows.elevated,
   },
   heroLabel: {
-    fontFamily: Fonts.medium,
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.65)',
+    fontFamily: Fonts.semi,
+    fontSize: 13.5,
+    color: Colors.textMuted,
   },
   heroVal: {
     fontFamily: Fonts.displayBold,
-    fontSize: 28,
-    color: Colors.white,
-    letterSpacing: -0.6,
-    marginTop: 4,
+    fontSize: 32,
+    color: Colors.textMain,
+    letterSpacing: -0.8,
+    marginTop: 5,
     fontVariant: ['tabular-nums'],
   },
   chipsRow: { gap: 8, paddingVertical: 2 },
   chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: 15,
+    paddingVertical: 9,
     borderRadius: Radii.pill,
     backgroundColor: Colors.white,
     borderWidth: 1,
     borderColor: Colors.borderLight,
   },
   chipActive: { backgroundColor: Colors.bgDark, borderColor: Colors.bgDark },
-  chipText: { fontFamily: Fonts.semi, fontSize: 12.5, color: Colors.textSecondary },
+  chipText: { fontFamily: Fonts.semi, fontSize: 13, color: Colors.textSecondary },
   chipTextActive: { color: Colors.white },
-  rowCard: { padding: 16 },
-  rowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rowCard: { padding: 18, borderRadius: Radii.lg },
+  rowTop: { flexDirection: 'row', alignItems: 'center', gap: 13 },
   iconTile: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
   },

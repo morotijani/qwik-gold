@@ -1,6 +1,7 @@
 // app/(tabs)/index.tsx
 import React, { useCallback, useState } from 'react';
 import {
+  Image,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -25,6 +26,8 @@ import {
 } from '../../src/components/UI';
 import { Colors, Fonts, Radii, Shadows } from '../../src/theme';
 import { LedgerTransaction } from '../../src/types';
+
+const WHITE_EMBLEM = require('../../assets/images/splash-emblem-white.png');
 
 interface VaultStatus {
   company_owned: { balls_grams: number; refined_grams: number };
@@ -152,129 +155,159 @@ export default function DashboardScreen() {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} tintColor={Colors.primary} />
+        <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} tintColor={Colors.cobalt} />
       }
     >
-      {/* Clean Greeting */}
+      {/* PayPal-Style Minimal Top Greeting */}
       <View style={styles.greetingRow}>
-        <View>
-          <Text style={styles.greetingSub}>Good day, {firstName}</Text>
-          <Text style={styles.greetingTitle}>Executive Overview</Text>
-        </View>
-        <TouchableOpacity style={styles.profilePill} onPress={() => router.push('/profile')}>
-          <Text style={styles.profileInitial}>{(user?.name || 'U').charAt(0).toUpperCase()}</Text>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => router.push('/profile')}
+          style={styles.profileRow}
+        >
+          <View style={styles.profileCircle}>
+            <Text style={styles.profileInitial}>{(user?.name || 'U').charAt(0).toUpperCase()}</Text>
+          </View>
+          <View>
+            <Text style={styles.greetingSub}>Good day, {firstName}</Text>
+            <Text style={styles.greetingTitle}>Overview</Text>
+          </View>
         </TouchableOpacity>
+
+        {isAdmin && (
+          <TouchableOpacity
+            activeOpacity={0.78}
+            onPress={() => router.push('/settings')}
+            style={styles.iconCircleBtn}
+          >
+            <MaterialIcons name="tune" size={20} color={Colors.textMain} />
+          </TouchableOpacity>
+        )}
       </View>
 
-      {/* Signature Dark Navy Liquidity Hero Card */}
-      <View style={styles.heroBalanceCard}>
-        <View style={styles.heroTopRow}>
-          <Text style={styles.heroLabel}>Available Liquidity</Text>
-          <View style={styles.standardChip}>
-            <Text style={styles.standardChipText}>
+      {/* PayPal Signature Pure-White Balance Card */}
+      <Card style={styles.balanceCard}>
+        <View style={styles.balanceTopRow}>
+          <View style={styles.balanceBrandRow}>
+            <View style={styles.miniCobaltMark}>
+              <Image source={WHITE_EMBLEM} style={{ width: 17, height: 17 }} resizeMode="contain" />
+            </View>
+            <Text style={styles.balanceLabel}>Office balance</Text>
+          </View>
+          <View style={styles.standardPill}>
+            <Text style={styles.standardPillText}>
               {settings.calculation_formula === 'nwdgc' ? 'NWDGC' : 'Mayrocy'} · {settings.purity_discount_percent ?? 0.7}%
             </Text>
           </View>
         </View>
 
-        <Text style={styles.heroBalance}>{formatGHS(cashBalance)}</Text>
+        <Text style={styles.balanceAmount} numberOfLines={1} adjustsFontSizeToFit>
+          {formatGHS(cashBalance)}
+        </Text>
+        <Text style={styles.balanceCaption}>Available cash liquidity</Text>
 
         {isAdmin && (
-          <View style={styles.heroActionRow}>
+          <View style={styles.balanceActions}>
             <TouchableOpacity
               activeOpacity={0.82}
-              style={styles.heroPrimaryBtn}
+              style={styles.pillPrimaryBtn}
               onPress={() => setInjectVisible(true)}
             >
-              <MaterialIcons name="add" size={18} color={Colors.white} />
-              <Text style={styles.heroPrimaryBtnText}>Inject Capital</Text>
+              <Text style={styles.pillPrimaryText}>Inject</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               activeOpacity={0.82}
-              style={styles.heroGhostBtn}
+              style={styles.pillSecondaryBtn}
               onPress={() => setWithdrawVisible(true)}
             >
-              <MaterialIcons name="south-west" size={16} color={Colors.white} />
-              <Text style={styles.heroGhostBtnText}>Withdraw</Text>
+              <Text style={styles.pillSecondaryText}>Withdraw</Text>
             </TouchableOpacity>
           </View>
         )}
-      </View>
+      </Card>
 
-      {/* Quick Actions */}
+      {/* PayPal-Style Circular Quick Actions */}
       <View style={styles.actionsRow}>
         {[
-          { label: 'Calculator', icon: 'calculate' as const, color: Colors.primary, bg: Colors.primarySoft, path: '/(tabs)/calculator' },
-          { label: 'Buy Gold', icon: 'add-shopping-cart' as const, color: Colors.success, bg: Colors.successSoft, path: '/(tabs)/purchases' },
-          { label: 'Vault', icon: 'diamond' as const, color: Colors.goldBright, bg: Colors.goldSoft, path: '/ledger' },
-          { label: 'Loans', icon: 'account-balance-wallet' as const, color: Colors.purple, bg: Colors.purpleSoft, path: '/loans' },
+          { label: 'Calculate', icon: 'calculate' as const, color: Colors.cobalt, path: '/(tabs)/calculator' },
+          { label: 'Buy Gold', icon: 'add-shopping-cart' as const, color: Colors.success, path: '/(tabs)/purchases' },
+          { label: 'Vault', icon: 'diamond' as const, color: Colors.goldBright, path: '/ledger' },
+          { label: 'Loans', icon: 'account-balance-wallet' as const, color: Colors.textMain, path: '/loans' },
         ].map((item) => (
           <TouchableOpacity
             key={item.label}
             style={styles.quickBtn}
-            activeOpacity={0.75}
+            activeOpacity={0.76}
             onPress={() => router.push(item.path as any)}
           >
-            <View style={[styles.quickIcon, { backgroundColor: item.bg }]}>
-              <MaterialIcons name={item.icon} size={22} color={item.color} />
+            <View style={styles.quickCircle}>
+              <MaterialIcons name={item.icon} size={23} color={item.color} />
             </View>
             <Text style={styles.quickLabel}>{item.label}</Text>
           </TouchableOpacity>
         ))}
       </View>
 
-      {/* Physical Gold Vault Cards */}
+      {/* Unified Clean Physical Vault Card */}
       <SectionTitle
-        title="Physical Vault"
+        title="Physical vault"
         right={
-          <TouchableOpacity onPress={() => router.push('/ledger')}>
+          <TouchableOpacity onPress={() => router.push('/ledger')} hitSlop={8}>
             <Text style={styles.seeAll}>Manage</Text>
           </TouchableOpacity>
         }
       />
-      <View style={styles.vaultRow}>
-        <Card style={styles.vaultCard}>
-          <View style={styles.vaultHead}>
-            <View style={[styles.vaultIcon, { backgroundColor: Colors.goldSoft }]}>
-              <MaterialIcons name="diamond" size={18} color={Colors.goldBright} />
-            </View>
-            <Text style={styles.vaultName}>Company Vault</Text>
+      <Card style={styles.listCard}>
+        <TouchableOpacity
+          activeOpacity={0.74}
+          onPress={() => router.push('/ledger')}
+          style={[styles.vaultRow, styles.insetDivider]}
+        >
+          <View style={[styles.rowCircleIcon, { backgroundColor: Colors.goldSoft }]}>
+            <MaterialIcons name="diamond" size={20} color={Colors.goldBright} />
           </View>
-          <Text style={styles.vaultGrams}>{formatNum(companyTotal)} g</Text>
-          <View style={styles.vaultFooter}>
-            <Text style={styles.vaultLine}>Refined · {formatNum(vault?.company_owned.refined_grams)}g</Text>
-            <Text style={styles.vaultLine}>Balls · {formatNum(vault?.company_owned.balls_grams)}g</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>Company Vault</Text>
+            <Text style={styles.rowSub}>
+              Refined {formatNum(vault?.company_owned.refined_grams)}g · Balls {formatNum(vault?.company_owned.balls_grams)}g
+            </Text>
           </View>
-        </Card>
+          <Text style={styles.vaultGramsVal}>{formatNum(companyTotal)} g</Text>
+          <MaterialIcons name="chevron-right" size={20} color={Colors.textLight} />
+        </TouchableOpacity>
 
-        <Card style={styles.vaultCard}>
-          <View style={styles.vaultHead}>
-            <View style={[styles.vaultIcon, { backgroundColor: Colors.primarySoft }]}>
-              <MaterialIcons name="inventory-2" size={18} color={Colors.primary} />
-            </View>
-            <Text style={styles.vaultName}>Keeper Held</Text>
+        <TouchableOpacity
+          activeOpacity={0.74}
+          onPress={() => router.push('/keepers')}
+          style={styles.vaultRow}
+        >
+          <View style={[styles.rowCircleIcon, { backgroundColor: Colors.primarySoft }]}>
+            <MaterialIcons name="inventory-2" size={20} color={Colors.cobalt} />
           </View>
-          <Text style={styles.vaultGrams}>{formatNum(keeperTotal)} g</Text>
-          <View style={styles.vaultFooter}>
-            <Text style={styles.vaultLine}>Refined · {formatNum(vault?.keeper_held.refined_grams)}g</Text>
-            <Text style={styles.vaultLine}>Balls · {formatNum(vault?.keeper_held.balls_grams)}g</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>Keeper Held</Text>
+            <Text style={styles.rowSub}>
+              Refined {formatNum(vault?.keeper_held.refined_grams)}g · Balls {formatNum(vault?.keeper_held.balls_grams)}g
+            </Text>
           </View>
-        </Card>
-      </View>
+          <Text style={styles.vaultGramsVal}>{formatNum(keeperTotal)} g</Text>
+          <MaterialIcons name="chevron-right" size={20} color={Colors.textLight} />
+        </TouchableOpacity>
+      </Card>
 
-      {/* Clean Minimal Recent Activity */}
+      {/* PayPal-Style Clean Activity List */}
       <SectionTitle
-        title="Recent Activity"
+        title="Recent activity"
         right={
-          <TouchableOpacity onPress={() => router.push('/transactions')}>
-            <Text style={styles.seeAll}>See All</Text>
+          <TouchableOpacity onPress={() => router.push('/transactions')} hitSlop={8}>
+            <Text style={styles.seeAll}>See all</Text>
           </TouchableOpacity>
         }
       />
-      <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
+      <Card style={styles.listCard}>
         {recentTx.length === 0 ? (
-          <EmptyState icon="receipt-long" title="No activity yet" />
+          <EmptyState icon="receipt-long" title="No recent activity" />
         ) : (
           recentTx.map((tx, idx) => {
             const meta = txTypeDisplay(tx.type);
@@ -283,20 +316,20 @@ export default function DashboardScreen() {
             return (
               <View
                 key={tx.id}
-                style={[styles.txRow, idx < recentTx.length - 1 && styles.txDivider]}
+                style={[styles.txRow, idx < recentTx.length - 1 && styles.insetDivider]}
               >
-                <View style={[styles.txAvatar, { backgroundColor: isPositive ? Colors.successSoft : Colors.dangerSoft }]}>
+                <View style={[styles.rowCircleIcon, { backgroundColor: isPositive ? Colors.successSoft : Colors.bgSubtle }]}>
                   <MaterialIcons
                     name={isPositive ? 'south-west' : 'north-east'}
-                    size={17}
-                    color={isPositive ? Colors.success : Colors.danger}
+                    size={18}
+                    color={isPositive ? Colors.success : Colors.textMain}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.txTitle} numberOfLines={1}>
+                  <Text style={styles.rowTitle} numberOfLines={1}>
                     {tx.description || meta.label}
                   </Text>
-                  <Text style={styles.txSub}>
+                  <Text style={styles.rowSub} numberOfLines={1}>
                     {meta.label} · {formatDateTime(tx.date)}
                   </Text>
                 </View>
@@ -331,7 +364,7 @@ export default function DashboardScreen() {
         <AppButton
           title="Confirm Injection"
           icon="check"
-          variant="success"
+          variant="primary"
           loading={submitting}
           onPress={handleInjectCapital}
         />
@@ -371,7 +404,6 @@ export default function DashboardScreen() {
         />
         <AppButton
           title={withdrawMode === 'all' ? 'Clear All Capital' : 'Withdraw Amount'}
-          icon="south-west"
           variant="danger"
           loading={submitting}
           onPress={handleWithdrawCapital}
@@ -383,109 +415,139 @@ export default function DashboardScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bgMain },
-  content: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 36, gap: 18 },
+  content: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 40, gap: 18 },
   greetingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  greetingSub: { fontFamily: Fonts.medium, fontSize: 13.5, color: Colors.textMuted },
-  greetingTitle: { fontFamily: Fonts.displayBold, fontSize: 22, color: Colors.textMain, letterSpacing: -0.4, marginTop: 2 },
-  profilePill: {
+  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  profileCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: Colors.cobalt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileInitial: { fontFamily: Fonts.displayBold, fontSize: 17, color: Colors.white },
+  greetingSub: { fontFamily: Fonts.medium, fontSize: 13, color: Colors.textMuted },
+  greetingTitle: { fontFamily: Fonts.displayBold, fontSize: 21, color: Colors.textMain, letterSpacing: -0.4 },
+  iconCircleBtn: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: Colors.bgDark,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  profileInitial: { fontFamily: Fonts.displayBold, fontSize: 16, color: Colors.white },
-
-  heroBalanceCard: {
-    backgroundColor: Colors.bgDark,
-    borderRadius: Radii.xl,
-    padding: 22,
-    ...Shadows.elevated,
-  },
-  heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  heroLabel: { fontFamily: Fonts.medium, fontSize: 13, color: 'rgba(255,255,255,0.7)' },
-  standardChip: {
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radii.pill,
-  },
-  standardChipText: { fontFamily: Fonts.semi, fontSize: 11, color: '#FDE68A' },
-  heroBalance: {
-    fontFamily: Fonts.displayBold,
-    fontSize: 32,
-    color: Colors.white,
-    letterSpacing: -0.8,
-    marginTop: 10,
-    fontVariant: ['tabular-nums'],
-  },
-  heroActionRow: { flexDirection: 'row', gap: 10, marginTop: 20 },
-  heroPrimaryBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: Colors.primary,
-    paddingVertical: 11,
-    borderRadius: Radii.md,
-  },
-  heroPrimaryBtnText: { fontFamily: Fonts.semi, fontSize: 13.5, color: Colors.white },
-  heroGhostBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    paddingVertical: 11,
-    borderRadius: Radii.md,
-  },
-  heroGhostBtnText: { fontFamily: Fonts.semi, fontSize: 13.5, color: Colors.white },
-
-  actionsRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
-  quickBtn: { flex: 1, alignItems: 'center', gap: 8 },
-  quickIcon: {
-    width: 54,
-    height: 54,
-    borderRadius: 18,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
     alignItems: 'center',
     justifyContent: 'center',
     ...Shadows.card,
   },
-  quickLabel: { fontFamily: Fonts.semi, fontSize: 12, color: Colors.textSecondary },
 
-  seeAll: { fontFamily: Fonts.semi, fontSize: 13, color: Colors.primary },
-  vaultRow: { flexDirection: 'row', gap: 12 },
-  vaultCard: { flex: 1, padding: 16 },
-  vaultHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
-  vaultIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  vaultName: { fontFamily: Fonts.semi, fontSize: 13, color: Colors.textSecondary, flex: 1 },
-  vaultGrams: {
+  // PayPal Pure-White Signature Balance Card
+  balanceCard: {
+    padding: 24,
+    borderRadius: Radii.xl,
+    ...Shadows.elevated,
+  },
+  balanceTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  balanceBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  miniCobaltMark: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    backgroundColor: Colors.cobalt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  balanceLabel: { fontFamily: Fonts.semi, fontSize: 14, color: Colors.textSecondary },
+  standardPill: {
+    backgroundColor: Colors.bgSubtle,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radii.pill,
+  },
+  standardPillText: { fontFamily: Fonts.semi, fontSize: 11.5, color: Colors.textSecondary },
+  balanceAmount: {
     fontFamily: Fonts.displayBold,
-    fontSize: 22,
+    fontSize: 38,
     color: Colors.textMain,
-    letterSpacing: -0.4,
+    letterSpacing: -1.1,
     fontVariant: ['tabular-nums'],
   },
-  vaultFooter: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: Colors.divider, gap: 3 },
-  vaultLine: { fontFamily: Fonts.medium, fontSize: 12, color: Colors.textMuted },
+  balanceCaption: {
+    fontFamily: Fonts.regular,
+    fontSize: 13,
+    color: Colors.textMuted,
+    marginTop: 4,
+  },
+  balanceActions: { flexDirection: 'row', gap: 10, marginTop: 22 },
+  pillPrimaryBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.bgDark,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pillPrimaryText: { fontFamily: Fonts.bold, fontSize: 14.5, color: Colors.white },
+  pillSecondaryBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.bgSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pillSecondaryText: { fontFamily: Fonts.bold, fontSize: 14.5, color: Colors.textMain },
 
-  txRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 12 },
-  txDivider: { borderBottomWidth: 1, borderBottomColor: Colors.divider },
-  txAvatar: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  txTitle: { fontFamily: Fonts.semi, fontSize: 14, color: Colors.textMain },
-  txSub: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textMuted, marginTop: 2 },
-  txAmount: { fontFamily: Fonts.displaySemi, fontSize: 15, fontVariant: ['tabular-nums'] },
+  // PayPal Circular Quick Actions
+  actionsRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingVertical: 2 },
+  quickBtn: { flex: 1, alignItems: 'center', gap: 8 },
+  quickCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Shadows.card,
+  },
+  quickLabel: { fontFamily: Fonts.semi, fontSize: 12.5, color: Colors.textSecondary },
+
+  seeAll: { fontFamily: Fonts.bold, fontSize: 13.5, color: Colors.primary },
+  listCard: { paddingVertical: 4, paddingHorizontal: 18, borderRadius: Radii.xl },
+  vaultRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 15, gap: 13 },
+  txRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 13 },
+  insetDivider: { borderBottomWidth: 1, borderBottomColor: Colors.divider },
+  rowCircleIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  rowTitle: { fontFamily: Fonts.semi, fontSize: 15, color: Colors.textMain },
+  rowSub: { fontFamily: Fonts.regular, fontSize: 12.5, color: Colors.textMuted, marginTop: 2 },
+  vaultGramsVal: {
+    fontFamily: Fonts.displaySemi,
+    fontSize: 15.5,
+    color: Colors.textMain,
+    fontVariant: ['tabular-nums'],
+  },
+  txAmount: { fontFamily: Fonts.displaySemi, fontSize: 15.5, fontVariant: ['tabular-nums'] },
 
   availBox: {
-    backgroundColor: Colors.successSoft,
-    padding: 16,
-    borderRadius: Radii.md,
+    backgroundColor: Colors.bgMain,
+    padding: 18,
+    borderRadius: Radii.lg,
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 18,
   },
-  availLabel: { fontFamily: Fonts.semi, fontSize: 12, color: Colors.success },
-  availVal: { fontFamily: Fonts.displayBold, fontSize: 24, color: Colors.success, marginTop: 4 },
+  availLabel: { fontFamily: Fonts.medium, fontSize: 12.5, color: Colors.textMuted },
+  availVal: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 26,
+    color: Colors.textMain,
+    marginTop: 4,
+    fontVariant: ['tabular-nums'],
+  },
 });

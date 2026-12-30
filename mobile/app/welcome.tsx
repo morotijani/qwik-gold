@@ -3,13 +3,12 @@ import React, { useState } from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { MaterialIcons } from '@expo/vector-icons';
 import { PurchasePrefill, useApp } from '../src/context/AppContext';
 import { api } from '../src/lib/api';
 import { GoldCalculatorView } from '../src/components/GoldCalculatorView';
 import { Colors, Fonts, Radii, Shadows } from '../src/theme';
 
-const BRAND_LOGO = require('../assets/images/brand-logo.png');
+const WHITE_EMBLEM = require('../assets/images/splash-emblem-white.png');
 
 export default function PublicCalculatorEntryScreen() {
   const { settings, setPurchasePrefill } = useApp();
@@ -33,21 +32,23 @@ export default function PublicCalculatorEntryScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      {/* Branded Top Header with Quick Sign In Button */}
+      {/* Clean PayPal-style Top Header */}
       <View style={styles.header}>
         <View style={styles.brandRow}>
-          <View style={styles.logoTile}>
-            {remoteLogoUri && !logoError ? (
+          {remoteLogoUri && !logoError ? (
+            <View style={styles.customLogoTile}>
               <Image
                 source={{ uri: remoteLogoUri }}
-                style={styles.logoImg}
+                style={styles.customLogoImg}
                 resizeMode="contain"
                 onError={() => setLogoError(true)}
               />
-            ) : (
-              <Image source={BRAND_LOGO} style={styles.logoImg} resizeMode="contain" />
-            )}
-          </View>
+            </View>
+          ) : (
+            <View style={styles.cobaltTile}>
+              <Image source={WHITE_EMBLEM} style={styles.emblemImg} resizeMode="contain" />
+            </View>
+          )}
           <View style={{ flex: 1 }}>
             <Text style={styles.companyName} numberOfLines={1}>
               {settings.company_name || 'Qwik Gold'}
@@ -59,25 +60,24 @@ export default function PublicCalculatorEntryScreen() {
         </View>
 
         <TouchableOpacity
-          activeOpacity={0.82}
+          activeOpacity={0.8}
           onPress={() => handleOpenLogin()}
           style={styles.loginBtn}
         >
-          <MaterialIcons name="login" size={16} color={Colors.white} />
-          <Text style={styles.loginBtnText}>Sign In</Text>
+          <Text style={styles.loginBtnText}>Log In</Text>
         </TouchableOpacity>
       </View>
 
       {/* Live Refined Gold & Gold Balls Calculator */}
       <GoldCalculatorView
-        primaryLabel="Sign In to Record Purchase"
-        primaryIcon="login"
-        primaryVariant="dark"
+        primaryLabel="Log In to Record Purchase"
+        primaryIcon="arrow-forward"
+        primaryVariant="primary"
         onPrimaryAction={handleOpenLogin}
         footer={
           <View style={styles.footerWrap}>
             <Text style={styles.guestHint}>
-              Sign in as Staff, Sales, or Admin to save purchases, manage customers, loans, and vault stock.
+              Log in as Staff, Sales, or Admin to record purchases, manage customers, loans, and vault balances.
             </Text>
             <TouchableOpacity onPress={() => router.push('/onboarding')} hitSlop={8}>
               <Text style={styles.tourLink}>View App Tour</Text>
@@ -100,19 +100,32 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingTop: 10,
-    paddingBottom: 12,
+    paddingBottom: 10,
     gap: 12,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
+    gap: 12,
     flex: 1,
   },
-  logoTile: {
+  cobaltTile: {
     width: 42,
     height: 42,
-    borderRadius: 13,
+    borderRadius: 14,
+    backgroundColor: Colors.cobalt,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Shadows.card,
+  },
+  emblemImg: {
+    width: 26,
+    height: 26,
+  },
+  customLogoTile: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
     backgroundColor: Colors.white,
     borderWidth: 1,
     borderColor: Colors.borderLight,
@@ -120,7 +133,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...Shadows.card,
   },
-  logoImg: {
+  customLogoImg: {
     width: 30,
     height: 30,
   },
@@ -137,35 +150,32 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   loginBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
     backgroundColor: Colors.bgDark,
-    paddingHorizontal: 15,
-    paddingVertical: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 11,
     borderRadius: Radii.pill,
-    ...Shadows.card,
   },
   loginBtnText: {
-    fontFamily: Fonts.semi,
-    fontSize: 13.5,
+    fontFamily: Fonts.bold,
+    fontSize: 14,
     color: Colors.white,
   },
   footerWrap: {
     alignItems: 'center',
     gap: 10,
+    marginTop: 2,
   },
   guestHint: {
     fontFamily: Fonts.regular,
-    fontSize: 12.5,
+    fontSize: 13,
     color: Colors.textMuted,
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 19,
     paddingHorizontal: 10,
   },
   tourLink: {
-    fontFamily: Fonts.semi,
-    fontSize: 13,
+    fontFamily: Fonts.bold,
+    fontSize: 13.5,
     color: Colors.primary,
   },
 });

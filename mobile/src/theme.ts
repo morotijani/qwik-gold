@@ -17,46 +17,48 @@ export const Fonts = {
 };
 
 export const Colors = {
-  // Surfaces
-  bgMain: '#F6F7F9',
+  // Surfaces — PayPal soft alabaster canvas + pure white cards
+  bgMain: '#F5F7FA',
   bgPanel: '#FFFFFF',
-  bgSubtle: '#F1F3F7',
-  bgDark: '#0F172A',
-  bgDarkElevated: '#1E293B',
+  bgSubtle: '#EFF2F5',
+  bgDark: '#0D0D0D',
+  bgDarkElevated: '#1F242D',
 
   // Hairlines & Borders
-  border: '#E5E7EB',
-  borderLight: 'rgba(15, 23, 42, 0.06)',
-  divider: '#F1F5F9',
+  border: '#DCE2EA',
+  borderLight: 'rgba(13, 13, 13, 0.055)',
+  divider: '#EEF1F5',
 
-  // Brand Accents
-  primary: '#2563EB',
-  primaryDark: '#1D4ED8',
-  primarySoft: '#EFF6FF',
+  // PayPal Brand Cobalt & Action Blue
+  cobalt: '#003087',
+  primary: '#0070E0',
+  primaryDark: '#003087',
+  primarySoft: '#EAF4FF',
 
-  gold: '#B45309',
-  goldBright: '#D97706',
-  goldSoft: '#FFFBEB',
-  goldCardBg: '#FEFCE8',
-  goldBorder: '#FDE68A',
+  // Warm Luxury Gold (used tastefully for gold assays & vault accents)
+  gold: '#9A6700',
+  goldBright: '#C88A16',
+  goldSoft: '#FDF7E7',
+  goldCardBg: '#FBF7EE',
+  goldBorder: '#F2DFA8',
 
-  // Semantic
-  success: '#059669',
-  successSoft: '#ECFDF5',
-  danger: '#E11D48',
-  dangerSoft: '#FFF1F2',
-  warning: '#D97706',
-  warningSoft: '#FFFBEB',
-  info: '#0284C7',
-  infoSoft: '#F0F9FF',
-  purple: '#7C3AED',
-  purpleSoft: '#F5F3FF',
+  // Calm Semantic Tints
+  success: '#008A5E',
+  successSoft: '#E8F7F1',
+  danger: '#D92D20',
+  dangerSoft: '#FEF3F2',
+  warning: '#C88A16',
+  warningSoft: '#FDF7E7',
+  info: '#0070E0',
+  infoSoft: '#EAF4FF',
+  purple: '#6941C6',
+  purpleSoft: '#F4F3FF',
 
-  // Typography
-  textMain: '#0F172A',
-  textSecondary: '#475569',
-  textMuted: '#64748B',
-  textLight: '#94A3B8',
+  // Crisp High-Readability Typography
+  textMain: '#0D0D0D',
+  textSecondary: '#4B5563',
+  textMuted: '#6B7280',
+  textLight: '#9CA3AF',
   white: '#FFFFFF',
 };
 
@@ -70,65 +72,66 @@ export const Spacing = {
 };
 
 export const Radii = {
-  sm: 10,
-  md: 14,
-  lg: 18,
-  xl: 24,
+  sm: 12,
+  md: 16,
+  lg: 22,
+  xl: 26,
   pill: 9999,
 };
 
 export const Shadows = {
   card: {
-    shadowColor: '#0F172A',
+    shadowColor: '#0A192F',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.035,
-    shadowRadius: 10,
+    shadowOpacity: 0.04,
+    shadowRadius: 12,
     elevation: 1,
   },
   elevated: {
-    shadowColor: '#0F172A',
+    shadowColor: '#0A192F',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 4,
+    shadowOpacity: 0.07,
+    shadowRadius: 22,
+    elevation: 3,
   },
   floating: {
-    shadowColor: '#2563EB',
+    shadowColor: '#003087',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 14,
-    elevation: 5,
+    shadowOpacity: 0.16,
+    shadowRadius: 16,
+    elevation: 4,
   },
 };
 
 export const Type: Record<string, TextStyle> = {
   heroNumber: {
     fontFamily: Fonts.displayBold,
-    fontSize: 32,
-    letterSpacing: -0.8,
+    fontSize: 36,
+    letterSpacing: -1.1,
+    color: Colors.textMain,
     fontVariant: ['tabular-nums'],
   },
   h1: {
     fontFamily: Fonts.displayBold,
-    fontSize: 24,
-    letterSpacing: -0.5,
+    fontSize: 26,
+    letterSpacing: -0.6,
     color: Colors.textMain,
   },
   h2: {
     fontFamily: Fonts.displaySemi,
-    fontSize: 18,
+    fontSize: 19,
     letterSpacing: -0.3,
     color: Colors.textMain,
   },
   h3: {
     fontFamily: Fonts.semi,
-    fontSize: 15,
+    fontSize: 15.5,
     color: Colors.textMain,
   },
   body: {
     fontFamily: Fonts.regular,
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: 14.5,
+    lineHeight: 22,
     color: Colors.textSecondary,
   },
   caption: {
@@ -138,12 +141,12 @@ export const Type: Record<string, TextStyle> = {
   },
   label: {
     fontFamily: Fonts.semi,
-    fontSize: 12.5,
+    fontSize: 13,
     color: Colors.textSecondary,
   },
   amount: {
     fontFamily: Fonts.displaySemi,
-    fontSize: 15.5,
+    fontSize: 16,
     fontVariant: ['tabular-nums'],
   },
 };

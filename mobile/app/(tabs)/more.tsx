@@ -6,7 +6,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useApp } from '../../src/context/AppContext';
 import { roleDisplay } from '../../src/lib/format';
 import { AppButton, Badge, Card } from '../../src/components/UI';
-import { Colors, Fonts } from '../../src/theme';
+import { Colors, Fonts, Radii } from '../../src/theme';
 
 interface MenuItem {
   label: string;
@@ -56,7 +56,7 @@ export default function MoreScreen() {
           label: 'Vault & Market Sales',
           subtitle: 'Physical vault, hold queue & conversions',
           icon: 'diamond',
-          color: Colors.primary,
+          color: Colors.cobalt,
           bg: Colors.primarySoft,
           route: '/ledger',
         },
@@ -84,7 +84,7 @@ export default function MoreScreen() {
           label: 'Audit Trail',
           subtitle: 'Immutable log of system activity',
           icon: 'shield',
-          color: Colors.bgDark,
+          color: Colors.textMain,
           bg: Colors.bgSubtle,
           route: '/audit',
         },
@@ -98,7 +98,7 @@ export default function MoreScreen() {
             label: 'System Settings',
             subtitle: 'Branding, logo, formula & server URL',
             icon: 'tune' as const,
-            color: Colors.primary,
+            color: Colors.cobalt,
             bg: Colors.primarySoft,
             route: '/settings',
           },
@@ -108,9 +108,17 @@ export default function MoreScreen() {
       label: 'Help & Formulas',
       subtitle: 'Mayrocy vs NWDGC formulas & guide',
       icon: 'help-outline',
-      color: Colors.info,
+      color: Colors.primary,
       bg: Colors.infoSoft,
       route: '/help',
+    },
+    {
+      label: 'App Tour',
+      subtitle: 'Replay welcome & onboarding slides',
+      icon: 'auto-awesome',
+      color: Colors.goldBright,
+      bg: Colors.goldSoft,
+      route: '/onboarding',
     },
   ];
 
@@ -119,7 +127,7 @@ export default function MoreScreen() {
     return (
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>{title}</Text>
-        <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
+        <Card style={styles.groupCard}>
           {items.map((item, idx) => (
             <TouchableOpacity
               key={item.route}
@@ -143,9 +151,9 @@ export default function MoreScreen() {
   };
 
   const confirmLogout = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
+    Alert.alert('Log Out', 'Are you sure you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign Out', style: 'destructive', onPress: () => logout() },
+      { text: 'Log Out', style: 'destructive', onPress: () => logout() },
     ]);
   };
 
@@ -155,7 +163,7 @@ export default function MoreScreen() {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      {/* Profile & Role Header Card */}
+      {/* PayPal-Style Profile Card */}
       <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/profile')}>
         <Card style={styles.userCard}>
           <View style={styles.userAvatar}>
@@ -165,7 +173,7 @@ export default function MoreScreen() {
             <Text style={styles.userName} numberOfLines={1}>
               {user?.name || 'User'}
             </Text>
-            <View style={{ marginTop: 5 }}>
+            <View style={{ marginTop: 6 }}>
               <Badge label={roleMeta.label} icon={roleMeta.icon} color={roleMeta.color} bg={roleMeta.bg} />
             </View>
           </View>
@@ -179,9 +187,9 @@ export default function MoreScreen() {
       {renderSection('Preferences', preferences)}
 
       <AppButton
-        title="Sign Out"
+        title="Log Out"
         icon="logout"
-        variant="outline"
+        variant="ghost"
         onPress={confirmLogout}
         style={{ marginTop: 6 }}
       />
@@ -191,28 +199,29 @@ export default function MoreScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bgMain },
-  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 40, gap: 20 },
-  userCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18 },
+  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 42, gap: 20 },
+  userCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 20, borderRadius: Radii.xl },
   userAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: Colors.bgDark,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: Colors.cobalt,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  userInitial: { fontFamily: Fonts.displayBold, fontSize: 19, color: Colors.white },
-  userName: { fontFamily: Fonts.displaySemi, fontSize: 17, color: Colors.textMain },
+  userInitial: { fontFamily: Fonts.displayBold, fontSize: 20, color: Colors.white },
+  userName: { fontFamily: Fonts.displaySemi, fontSize: 18, color: Colors.textMain },
   section: { gap: 8 },
   sectionTitle: {
     fontFamily: Fonts.semi,
-    fontSize: 12.5,
+    fontSize: 13,
     color: Colors.textMuted,
-    marginLeft: 4,
+    marginLeft: 6,
   },
-  menuRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 14 },
+  groupCard: { paddingVertical: 4, paddingHorizontal: 18, borderRadius: Radii.xl },
+  menuRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 15, gap: 14 },
   menuDivider: { borderBottomWidth: 1, borderBottomColor: Colors.divider },
-  iconBox: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  menuLabel: { fontFamily: Fonts.semi, fontSize: 15, color: Colors.textMain },
+  iconBox: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  menuLabel: { fontFamily: Fonts.semi, fontSize: 15.5, color: Colors.textMain },
   menuSub: { fontFamily: Fonts.regular, fontSize: 12.5, color: Colors.textMuted, marginTop: 2 },
 });

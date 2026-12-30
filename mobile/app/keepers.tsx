@@ -252,9 +252,9 @@ const styles = StyleSheet.create({
   card: { padding: 18 },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: Colors.goldSoft,
     alignItems: 'center',
     justifyContent: 'center',

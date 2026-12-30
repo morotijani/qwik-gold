@@ -152,7 +152,7 @@ export default function LoansScreen() {
                 onPress={() => setIssueVisible(true)}
                 style={styles.issueBtn}
               >
-                <MaterialIcons name="add" size={18} color={Colors.bgDark} />
+                <MaterialIcons name="add" size={18} color={Colors.white} />
                 <Text style={styles.issueBtnText}>Issue</Text>
               </TouchableOpacity>
             </View>
@@ -318,53 +318,55 @@ const styles = StyleSheet.create({
   listContent: { padding: 20, gap: 12, paddingBottom: 36 },
   headerBlock: { gap: 14, marginBottom: 4 },
   heroBanner: {
-    backgroundColor: Colors.bgDark,
+    backgroundColor: Colors.white,
     borderRadius: Radii.xl,
-    padding: 20,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
     ...Shadows.elevated,
   },
   heroLabel: {
-    fontFamily: Fonts.medium,
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.65)',
+    fontFamily: Fonts.semi,
+    fontSize: 13.5,
+    color: Colors.textMuted,
   },
   heroValue: {
     fontFamily: Fonts.displayBold,
-    fontSize: 27,
-    color: Colors.white,
-    letterSpacing: -0.6,
+    fontSize: 30,
+    color: Colors.textMain,
+    letterSpacing: -0.8,
     marginTop: 4,
     fontVariant: ['tabular-nums'],
   },
   heroMeta: {
     fontFamily: Fonts.regular,
-    fontSize: 12.5,
-    color: 'rgba(255,255,255,0.52)',
+    fontSize: 13,
+    color: Colors.textMuted,
     marginTop: 4,
   },
   issueBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: Colors.white,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: Radii.md,
+    backgroundColor: Colors.bgDark,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: Radii.pill,
   },
   issueBtnText: {
-    fontFamily: Fonts.semi,
-    fontSize: 13.5,
-    color: Colors.bgDark,
+    fontFamily: Fonts.bold,
+    fontSize: 14,
+    color: Colors.white,
   },
-  card: { padding: 16 },
+  card: { padding: 18, borderRadius: Radii.lg },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   iconTile: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },

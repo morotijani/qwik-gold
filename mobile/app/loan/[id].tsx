@@ -192,8 +192,8 @@ export default function LoanDetailsScreen() {
           <Text style={styles.uid}>{loan.loan_uid || `LN-${loan.id}`}</Text>
           <Badge
             label={isActive ? 'Active' : 'Settled'}
-            color={isActive ? Colors.goldBorder : '#6EE7B7'}
-            bg={isActive ? 'rgba(217,119,6,0.22)' : 'rgba(5,150,105,0.24)'}
+            color={isActive ? Colors.gold : Colors.success}
+            bg={isActive ? Colors.goldSoft : Colors.successSoft}
           />
         </View>
 
@@ -216,7 +216,7 @@ export default function LoanDetailsScreen() {
 
         {loan.type === 'collateral' && (
           <View style={styles.colBox}>
-            <MaterialIcons name="verified-user" size={18} color={Colors.goldBorder} />
+            <MaterialIcons name="verified-user" size={18} color={Colors.goldBright} />
             <View style={{ flex: 1 }}>
               <Text style={styles.colTitle}>Collateral Held</Text>
               <Text style={styles.colText}>
@@ -395,28 +395,30 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bgMain },
   content: { padding: 20, paddingBottom: 40, gap: 16 },
   heroCard: {
-    backgroundColor: Colors.bgDark,
+    backgroundColor: Colors.white,
     borderRadius: Radii.xl,
-    padding: 20,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
     ...Shadows.elevated,
   },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   uid: {
     fontFamily: Fonts.mono,
     fontSize: 12.5,
-    color: 'rgba(255,255,255,0.62)',
+    color: Colors.textMuted,
   },
   custName: {
     fontFamily: Fonts.displayBold,
-    fontSize: 22,
-    color: Colors.white,
+    fontSize: 23,
+    color: Colors.textMain,
     marginTop: 8,
     letterSpacing: -0.4,
   },
   heroSub: {
     fontFamily: Fonts.regular,
-    fontSize: 12.5,
-    color: 'rgba(255,255,255,0.58)',
+    fontSize: 13,
+    color: Colors.textMuted,
     marginTop: 4,
   },
   principalRow: {
@@ -426,33 +428,33 @@ const styles = StyleSheet.create({
     marginTop: 18,
     paddingTop: 16,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.1)',
+    borderTopColor: Colors.divider,
   },
   heroMetricLabel: {
     fontFamily: Fonts.medium,
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.6)',
+    fontSize: 12.5,
+    color: Colors.textMuted,
   },
   heroPrincipal: {
     fontFamily: Fonts.displayBold,
-    fontSize: 26,
-    color: Colors.white,
+    fontSize: 30,
+    color: Colors.textMain,
     marginTop: 3,
     fontVariant: ['tabular-nums'],
   },
   origVal: {
     fontFamily: Fonts.displaySemi,
     fontSize: 16,
-    color: 'rgba(255,255,255,0.78)',
+    color: Colors.textSecondary,
     marginTop: 4,
     fontVariant: ['tabular-nums'],
   },
   colBox: {
     marginTop: 16,
-    backgroundColor: 'rgba(217,119,6,0.16)',
+    backgroundColor: Colors.goldSoft,
     borderWidth: 1,
-    borderColor: 'rgba(253,230,138,0.28)',
-    padding: 13,
+    borderColor: Colors.goldBorder,
+    padding: 14,
     borderRadius: Radii.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -461,12 +463,12 @@ const styles = StyleSheet.create({
   colTitle: {
     fontFamily: Fonts.semi,
     fontSize: 12,
-    color: Colors.goldBorder,
+    color: Colors.gold,
   },
   colText: {
-    fontFamily: Fonts.medium,
+    fontFamily: Fonts.semi,
     fontSize: 13.5,
-    color: Colors.white,
+    color: Colors.textMain,
     marginTop: 2,
     fontVariant: ['tabular-nums'],
   },

@@ -15,10 +15,10 @@ import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useApp } from '../src/context/AppContext';
 import { api, DEFAULT_API_URL, getDetectedLocalApiUrl } from '../src/lib/api';
-import { AppButton, InputField } from '../src/components/UI';
+import { AppButton, InputField, SheetModal } from '../src/components/UI';
 import { Colors, Fonts, Radii, Shadows } from '../src/theme';
 
-const BRAND_LOGO = require('../assets/images/brand-logo.png');
+const WHITE_EMBLEM = require('../assets/images/splash-emblem-white.png');
 
 export default function LoginScreen() {
   const { settings, apiUrl, login, updateApiUrl, showToast } = useApp();
@@ -29,7 +29,7 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [logoError, setLogoError] = useState(false);
 
-  const [showServerConfig, setShowServerConfig] = useState(false);
+  const [serverModal, setServerModal] = useState(false);
   const [customUrl, setCustomUrl] = useState(apiUrl);
   const [savingUrl, setSavingUrl] = useState(false);
   const [testingUrl, setTestingUrl] = useState(false);
@@ -40,6 +40,7 @@ export default function LoginScreen() {
     settings.company_logo !== 'assets/img/logo.png' &&
     settings.company_logo !== 'assets/img/icon-512x512.png';
   const logoUri = isCustomLogo ? api.resolveAssetUrl(settings.company_logo) : null;
+  const isProd = apiUrl === DEFAULT_API_URL;
 
   const handleBackToCalculator = () => {
     if (router.canGoBack()) {
@@ -51,7 +52,7 @@ export default function LoginScreen() {
 
   const handleSignIn = async () => {
     if (!username.trim() || !password) {
-      showToast('Please enter username and password', 'error');
+      showToast('Please enter your username and password', 'error');
       return;
     }
     setLoading(true);
@@ -88,7 +89,7 @@ export default function LoginScreen() {
       await updateApiUrl(customUrl.trim());
       setLogoError(false);
       showToast('Server URL saved', 'success');
-      setShowServerConfig(false);
+      setServerModal(false);
     } catch (err: any) {
       showToast(err?.message || 'Could not update server URL', 'error');
     } finally {
@@ -98,14 +99,33 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.topNav}>
+      {/* Ultra-clean top bar */}
+      <View style={styles.topBar}>
         <TouchableOpacity
           activeOpacity={0.75}
           onPress={handleBackToCalculator}
-          style={styles.backBtn}
+          style={styles.backCircle}
+          hitSlop={8}
         >
-          <MaterialIcons name="arrow-back" size={18} color={Colors.textMain} />
-          <Text style={styles.backBtnText}>Calculator</Text>
+          <MaterialIcons name="arrow-back" size={20} color={Colors.textMain} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.78}
+          onPress={() => {
+            setCustomUrl(apiUrl);
+            setServerModal(true);
+          }}
+          style={styles.serverChip}
+        >
+          <View
+            style={[
+              styles.statusDot,
+              { backgroundColor: isProd ? Colors.success : Colors.goldBright },
+            ]}
+          />
+          <Text style={styles.serverChipText}>{isProd ? 'Production' : 'Local Server'}</Text>
+          <MaterialIcons name="tune" size={15} color={Colors.textMuted} />
         </TouchableOpacity>
       </View>
 
@@ -118,275 +138,304 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          {/* Minimalist PayPal-style Brand Header */}
           <View style={styles.brandBlock}>
-            <View style={styles.logoFrame}>
-              {logoUri && !logoError ? (
+            {logoUri && !logoError ? (
+              <View style={styles.customLogoFrame}>
                 <Image
                   source={{ uri: logoUri }}
-                  style={styles.logoImg}
+                  style={styles.customLogoImg}
                   resizeMode="contain"
                   onError={() => setLogoError(true)}
                 />
-              ) : (
-                <Image source={BRAND_LOGO} style={styles.brandLogoImg} resizeMode="contain" />
-              )}
-            </View>
-            <Text style={styles.companyName}>{settings.company_name || 'Qwik Gold'}</Text>
-            <Text style={styles.companyTagline}>
-              {settings.company_tagline || 'Precious Metals Ledger & Valuation'}
+              </View>
+            ) : (
+              <View style={styles.cobaltEmblem}>
+                <Image source={WHITE_EMBLEM} style={styles.emblemImg} resizeMode="contain" />
+              </View>
+            )}
+
+            <Text style={styles.heading}>Log in</Text>
+            <Text style={styles.subheading}>
+              {settings.company_name || 'Qwik Gold'}
+              {settings.company_tagline ? ` · ${settings.company_tagline}` : ''}
             </Text>
           </View>
 
-          <View style={styles.formCard}>
-            <Text style={styles.formTitle}>Sign in to continue</Text>
-
+          {/* Direct-on-Canvas Spacious Form (PayPal clean white aesthetic) */}
+          <View style={styles.formBlock}>
             <InputField
               label="Username"
               placeholder="Enter your username"
               autoCapitalize="none"
               autoCorrect={false}
+              returnKeyType="next"
               value={username}
               onChangeText={setUsername}
             />
 
-            <View style={{ position: 'relative' }}>
-              <InputField
-                label="Password"
-                placeholder="Enter your password"
-                secureTextEntry={!showPassword}
-                autoCapitalize="none"
-                value={password}
-                onChangeText={setPassword}
-                onSubmitEditing={handleSignIn}
-              />
-              <TouchableOpacity
-                onPress={() => setShowPassword((v) => !v)}
-                style={styles.eyeBtn}
-                hitSlop={10}
-              >
-                <MaterialIcons
-                  name={showPassword ? 'visibility-off' : 'visibility'}
-                  size={20}
-                  color={Colors.textLight}
-                />
-              </TouchableOpacity>
-            </View>
-
-            <AppButton
-              title="Sign In"
-              icon="arrow-forward"
-              onPress={handleSignIn}
-              loading={loading}
-              style={{ marginTop: 8 }}
+            <InputField
+              label="Password"
+              placeholder="Enter your password"
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+              returnKeyType="done"
+              value={password}
+              onChangeText={setPassword}
+              onSubmitEditing={handleSignIn}
+              rightElement={
+                <TouchableOpacity
+                  onPress={() => setShowPassword((v) => !v)}
+                  hitSlop={10}
+                  style={styles.showToggle}
+                >
+                  <Text style={styles.showToggleText}>{showPassword ? 'Hide' : 'Show'}</Text>
+                </TouchableOpacity>
+              }
             />
+
+            <View style={styles.actionsBlock}>
+              <AppButton
+                title="Log In"
+                variant="primary"
+                onPress={handleSignIn}
+                loading={loading}
+              />
+
+              <AppButton
+                title="Back to Gold Calculator"
+                variant="ghost"
+                onPress={handleBackToCalculator}
+              />
+            </View>
           </View>
 
-          {/* Subtle Server Switcher */}
-          <TouchableOpacity
-            onPress={() => {
-              setCustomUrl(apiUrl);
-              setShowServerConfig((v) => !v);
-            }}
-            style={styles.serverPill}
-            activeOpacity={0.75}
-          >
-            <View
-              style={[
-                styles.statusDot,
-                { backgroundColor: apiUrl === DEFAULT_API_URL ? Colors.success : Colors.goldBright },
-              ]}
-            />
-            <Text style={styles.serverPillText}>
-              {apiUrl === DEFAULT_API_URL ? 'Live Production Server' : 'Custom Local / Dev Server'}
-            </Text>
-            <MaterialIcons
-              name={showServerConfig ? 'expand-less' : 'expand-more'}
-              size={18}
-              color={Colors.textMuted}
-            />
-          </TouchableOpacity>
-
-          {showServerConfig && (
-            <View style={styles.serverBox}>
-              <InputField
-                label="API Base URL"
-                placeholder="https://gold.mukhlisfarhantrading.com/api"
-                autoCapitalize="none"
-                autoCorrect={false}
-                value={customUrl}
-                onChangeText={setCustomUrl}
-              />
-              <View style={styles.presetRow}>
-                <TouchableOpacity
-                  style={styles.presetChip}
-                  onPress={() => setCustomUrl(DEFAULT_API_URL)}
-                >
-                  <Text style={styles.presetChipText}>Live Server</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.presetChip}
-                  onPress={() => setCustomUrl(detectedLocalUrl || 'http://192.168.1.100/qwik-gold/api')}
-                >
-                  <Text style={styles.presetChipText}>
-                    {detectedLocalUrl ? 'Auto-Detect PC' : 'Local LAN'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                <AppButton
-                  title="Test"
-                  icon="wifi"
-                  variant="outline"
-                  compact
-                  loading={testingUrl}
-                  onPress={handleTestServerUrl}
-                  style={{ flex: 1 }}
-                />
-                <AppButton
-                  title="Save URL"
-                  icon="check"
-                  compact
-                  loading={savingUrl}
-                  onPress={handleSaveServerUrl}
-                  style={{ flex: 1.5 }}
-                />
-              </View>
-            </View>
-          )}
+          {/* Subtle Footer */}
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>Powered by Mukhlisfarhan Farhan Trading</Text>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Clean Server Switcher Sheet */}
+      <SheetModal
+        visible={serverModal}
+        title="API Server Connection"
+        onClose={() => setServerModal(false)}
+      >
+        <Text style={styles.modalHint}>
+          Connect to the live production server or your local XAMPP development server over Wi-Fi.
+        </Text>
+
+        <InputField
+          label="API Base URL"
+          placeholder="https://gold.mukhlisfarhantrading.com/api"
+          autoCapitalize="none"
+          autoCorrect={false}
+          value={customUrl}
+          onChangeText={setCustomUrl}
+        />
+
+        <View style={styles.presetRow}>
+          <TouchableOpacity
+            activeOpacity={0.78}
+            style={[styles.presetChip, customUrl === DEFAULT_API_URL && styles.presetChipActive]}
+            onPress={() => setCustomUrl(DEFAULT_API_URL)}
+          >
+            <Text
+              style={[
+                styles.presetChipText,
+                customUrl === DEFAULT_API_URL && styles.presetChipTextActive,
+              ]}
+            >
+              Live Production
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.78}
+            style={styles.presetChip}
+            onPress={() => setCustomUrl(detectedLocalUrl || 'http://192.168.1.100/qwik-gold/api')}
+          >
+            <Text style={styles.presetChipText}>
+              {detectedLocalUrl ? 'Auto-Detect Local PC' : 'Local XAMPP LAN'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.modalBtnRow}>
+          <AppButton
+            title="Test"
+            icon="wifi"
+            variant="ghost"
+            loading={testingUrl}
+            onPress={handleTestServerUrl}
+            style={{ flex: 1 }}
+          />
+          <AppButton
+            title="Save Server"
+            icon="check"
+            variant="primary"
+            loading={savingUrl}
+            onPress={handleSaveServerUrl}
+            style={{ flex: 1.4 }}
+          />
+        </View>
+      </SheetModal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: Colors.bgMain },
-  topNav: {
+  safe: {
+    flex: 1,
+    backgroundColor: Colors.white,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingTop: 8,
-    paddingBottom: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
+    paddingBottom: 8,
   },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: Colors.white,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: Radii.pill,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    ...Shadows.card,
-  },
-  backBtnText: {
-    fontFamily: Fonts.semi,
-    fontSize: 13,
-    color: Colors.textMain,
-  },
-  scroll: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 24,
-  },
-  brandBlock: {
-    alignItems: 'center',
-    marginBottom: 28,
-  },
-  logoFrame: {
-    minWidth: 68,
-    height: 68,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    backgroundColor: Colors.white,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
+  backCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: Colors.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
-    ...Shadows.card,
   },
-  logoImg: { height: 48, width: 150 },
-  brandLogoImg: { height: 48, width: 48 },
-  companyName: {
-    fontFamily: Fonts.displayBold,
-    fontSize: 26,
-    color: Colors.textMain,
-    letterSpacing: -0.5,
-    textAlign: 'center',
-  },
-  companyTagline: {
-    fontFamily: Fonts.regular,
-    fontSize: 14,
-    color: Colors.textMuted,
-    marginTop: 6,
-    textAlign: 'center',
-  },
-  formCard: {
-    backgroundColor: Colors.white,
-    borderRadius: Radii.xl,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    ...Shadows.elevated,
-  },
-  formTitle: {
-    fontFamily: Fonts.displaySemi,
-    fontSize: 18,
-    color: Colors.textMain,
-    marginBottom: 20,
-  },
-  eyeBtn: {
-    position: 'absolute',
-    right: 14,
-    top: 38,
-    padding: 4,
-  },
-  serverPill: {
+  serverChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'center',
-    gap: 8,
-    marginTop: 22,
+    gap: 7,
+    backgroundColor: Colors.bgSubtle,
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.white,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
   },
-  statusDot: { width: 8, height: 8, borderRadius: 4 },
-  serverPillText: {
-    fontFamily: Fonts.medium,
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  serverChipText: {
+    fontFamily: Fonts.semi,
     fontSize: 12.5,
     color: Colors.textSecondary,
   },
-  serverBox: {
-    marginTop: 14,
-    padding: 18,
-    borderRadius: Radii.lg,
-    backgroundColor: Colors.white,
+  scroll: {
+    flexGrow: 1,
+    paddingHorizontal: 26,
+    paddingTop: 22,
+    paddingBottom: 32,
+    justifyContent: 'space-between',
+  },
+  brandBlock: {
+    alignItems: 'flex-start',
+    marginBottom: 32,
+  },
+  cobaltEmblem: {
+    width: 58,
+    height: 58,
+    borderRadius: 18,
+    backgroundColor: Colors.cobalt,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 22,
+    ...Shadows.floating,
+  },
+  emblemImg: {
+    width: 38,
+    height: 38,
+  },
+  customLogoFrame: {
+    height: 58,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    backgroundColor: Colors.bgMain,
     borderWidth: 1,
     borderColor: Colors.borderLight,
-    ...Shadows.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 22,
+  },
+  customLogoImg: {
+    height: 40,
+    width: 130,
+  },
+  heading: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 32,
+    color: Colors.textMain,
+    letterSpacing: -0.9,
+  },
+  subheading: {
+    fontFamily: Fonts.regular,
+    fontSize: 15,
+    color: Colors.textMuted,
+    marginTop: 6,
+    lineHeight: 22,
+  },
+  formBlock: {
+    flex: 1,
+  },
+  showToggle: {
+    paddingLeft: 10,
+    paddingVertical: 6,
+  },
+  showToggleText: {
+    fontFamily: Fonts.bold,
+    fontSize: 14,
+    color: Colors.primary,
+  },
+  actionsBlock: {
+    gap: 12,
+    marginTop: 14,
+  },
+  footer: {
+    alignItems: 'center',
+    paddingTop: 36,
+  },
+  footerText: {
+    fontFamily: Fonts.medium,
+    fontSize: 12.5,
+    color: Colors.textLight,
+  },
+  modalHint: {
+    fontFamily: Fonts.regular,
+    fontSize: 13.5,
+    color: Colors.textMuted,
+    lineHeight: 20,
+    marginBottom: 18,
   },
   presetRow: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 14,
     flexWrap: 'wrap',
+    marginBottom: 20,
   },
   presetChip: {
-    backgroundColor: Colors.primarySoft,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    backgroundColor: Colors.bgSubtle,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
     borderRadius: Radii.pill,
+  },
+  presetChipActive: {
+    backgroundColor: Colors.primarySoft,
   },
   presetChipText: {
     fontFamily: Fonts.semi,
-    fontSize: 12,
-    color: Colors.primary,
+    fontSize: 13,
+    color: Colors.textMain,
+  },
+  presetChipTextActive: {
+    color: Colors.cobalt,
+  },
+  modalBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
   },
 });

@@ -60,7 +60,7 @@ const SLIDES: SlideConfig[] = [
 ];
 
 export default function OnboardingScreen() {
-  const { settings, completeOnboarding } = useApp();
+  const { user, settings, completeOnboarding } = useApp();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -77,6 +77,11 @@ export default function OnboardingScreen() {
     async (target: '/welcome' | '/login') => {
       animRef.current?.stop();
       await completeOnboarding();
+      if (user) {
+        if (router.canGoBack()) router.back();
+        else router.replace(user.role === 'salesperson' ? '/(tabs)/calculator' : '/(tabs)');
+        return;
+      }
       if (target === '/login') {
         router.replace('/welcome');
         setTimeout(() => router.push('/login'), 30);
@@ -84,7 +89,7 @@ export default function OnboardingScreen() {
         router.replace('/welcome');
       }
     },
-    [completeOnboarding, router]
+    [completeOnboarding, router, user]
   );
 
   // Story bar auto-advance & text entrance

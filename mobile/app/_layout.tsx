@@ -53,10 +53,11 @@ function RootNavigator() {
     if (!appReady) return;
     const currentRoot = segments[0];
     const inPublicRoute = currentRoot === 'onboarding' || currentRoot === 'welcome' || currentRoot === 'login';
+    const inGuestOnlyRoute = currentRoot === 'welcome' || currentRoot === 'login';
 
     if (!user && !inPublicRoute) {
       router.replace(hasSeenOnboarding ? '/welcome' : '/onboarding');
-    } else if (user && inPublicRoute) {
+    } else if (user && inGuestOnlyRoute) {
       if (purchasePrefill && purchasePrefill.grams.trim().length > 0) {
         router.replace('/(tabs)/purchases');
       } else if (user.role === 'salesperson') {
