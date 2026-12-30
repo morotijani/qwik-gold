@@ -64,8 +64,10 @@ export default function CustomerProfileScreen() {
   const [depVol, setDepVol] = useState('');
 
   const [liqModal, setLiqModal] = useState(false);
+  const [liqStep, setLiqStep] = useState<1 | 2>(1);
   const [liqType, setLiqType] = useState<GoldType>('refined');
   const [liqGrams, setLiqGrams] = useState('');
+  const [liqVol, setLiqVol] = useState('');
   const [liqPrice, setLiqPrice] = useState('');
 
   const [convModal, setConvModal] = useState(false);
@@ -103,17 +105,66 @@ export default function CustomerProfileScreen() {
     const g = parseFloat(liqGrams) || 0;
     const p = parseFloat(liqPrice) || 0;
     if (liqType === 'refined') {
-      const ratioVol = safeKeep.refined_grams > 0 ? (g / safeKeep.refined_grams) * safeKeep.refined_volume : 0;
+      const v = parseFloat(liqVol) || 0;
       return calculateRefinedGold({
         grams: g,
-        volume: ratioVol,
+        volume: v,
         pricePerPound: p,
         discountPercent: settings.purity_discount_percent,
         formula: settings.calculation_formula,
       });
     }
     return calculateGoldBalls(g, p);
-  }, [liqType, liqGrams, liqPrice, safeKeep, settings]);
+  }, [liqType, liqGrams, liqVol, liqPrice, settings]);
+
+  const openLiquidateModal = () => {
+    const defaultType: GoldType = safeKeep.refined_grams > 0 ? 'refined' : 'balls';
+    setLiqStep(1);
+    setLiqType(defaultType);
+    setLiqGrams(
+      defaultType === 'refined'
+        ? safeKeep.refined_grams > 0
+          ? String(Number(safeKeep.refined_grams.toFixed(4)))
+          : ''
+        : safeKeep.balls_grams > 0
+        ? String(Number(safeKeep.balls_grams.toFixed(4)))
+        : ''
+    );
+    setLiqVol(safeKeep.refined_volume > 0 ? String(Number(safeKeep.refined_volume.toFixed(4))) : '');
+    setLiqPrice('');
+    setLiqModal(true);
+  };
+
+  const handleLiqTypeChange = (nextType: GoldType) => {
+    setLiqType(nextType);
+    if (nextType === 'refined') {
+      setLiqGrams(safeKeep.refined_grams > 0 ? String(Number(safeKeep.refined_grams.toFixed(4))) : '');
+      setLiqVol(safeKeep.refined_volume > 0 ? String(Number(safeKeep.refined_volume.toFixed(4))) : '');
+    } else {
+      setLiqGrams(safeKeep.balls_grams > 0 ? String(Number(safeKeep.balls_grams.toFixed(4))) : '');
+    }
+  };
+
+  const handleProceedLiqSummary = () => {
+    const g = parseFloat(liqGrams);
+    const p = parseFloat(liqPrice);
+    const maxAvail = liqType === 'refined' ? safeKeep.refined_grams : safeKeep.balls_grams;
+
+    if (isNaN(g) || g <= 0) return showToast('Enter valid grams to liquidate', 'error');
+    if (g > maxAvail + 0.0001) {
+      return showToast(`Exceeds available safe-keep balance (${formatNum(maxAvail, 4)} g)`, 'error');
+    }
+    if (liqType === 'refined') {
+      const v = parseFloat(liqVol);
+      if (isNaN(v) || v <= 0) return showToast('Enter valid water displacement volume', 'error');
+    }
+    if (isNaN(p) || p <= 0) {
+      return showToast(liqType === 'refined' ? 'Enter valid 23kt price per pound' : 'Enter valid price per blade', 'error');
+    }
+    if (liqCalc.totalPayout <= 0) return showToast('Calculated payout must be greater than 0', 'error');
+
+    setLiqStep(2);
+  };
 
   const handleMakeKeeper = () => {
     if (!data) return;
@@ -240,7 +291,9 @@ export default function CustomerProfileScreen() {
       await api.post('/keepers/liquidate.php', payload);
       showToast('Kept gold liquidated!', 'success');
       setLiqModal(false);
+      setLiqStep(1);
       setLiqGrams('');
+      setLiqVol('');
       setLiqPrice('');
       loadProfile(true);
     } catch (err: any) {
@@ -362,11 +415,7 @@ export default function CustomerProfileScreen() {
           icon="payments"
           variant="success"
           compact
-          onPress={() => {
-            setLiqType(safeKeep.refined_grams > 0 ? 'refined' : 'balls');
-            setLiqGrams(String(safeKeep.refined_grams > 0 ? safeKeep.refined_grams : safeKeep.balls_grams || ''));
-            setLiqModal(true);
-          }}
+          onPress={openLiquidateModal}
           style={styles.actionBtn}
         />
         {safeKeep.balls_grams > 0 && (
@@ -513,30 +562,183 @@ export default function CustomerProfileScreen() {
         <AppButton title="Confirm Deposit" icon="inventory-2" loading={submitting} onPress={handleDeposit} />
       </SheetModal>
 
-      <SheetModal visible={liqModal} title="Liquidate Keeper Gold" onClose={() => setLiqModal(false)}>
-        <SegmentedControl
-          value={liqType}
-          onChange={setLiqType}
-          options={[
-            { label: `Refined (${formatNum(safeKeep.refined_grams)}g)`, value: 'refined' },
-            { label: `Balls (${formatNum(safeKeep.balls_grams)}g)`, value: 'balls' },
-          ]}
-          style={{ marginBottom: 16 }}
-        />
-        <InputField label="Grams to Liquidate" required keyboardType="decimal-pad" suffix="g" value={liqGrams} onChangeText={setLiqGrams} />
-        <InputField
-          label={liqType === 'refined' ? 'Price (23kt / Pound)' : 'Price per Blade'}
-          required
-          keyboardType="decimal-pad"
-          suffix="GHS"
-          value={liqPrice}
-          onChangeText={setLiqPrice}
-        />
-        <View style={styles.previewCard}>
-          <Text style={styles.kpiLabel}>Calculated Payout</Text>
-          <Text style={styles.previewAmt}>{formatGHS(liqCalc.totalPayout)}</Text>
-        </View>
-        <AppButton title="Confirm Liquidation" icon="payments" variant="success" loading={submitting} onPress={handleLiquidate} />
+      <SheetModal
+        visible={liqModal}
+        title={`Liquidate Safe-Keep · Step ${liqStep} of 2`}
+        dismissOnBackdrop={false}
+        onClose={() => {
+          setLiqModal(false);
+          setLiqStep(1);
+        }}
+      >
+        {liqStep === 1 ? (
+          <View>
+            <SegmentedControl
+              value={liqType}
+              onChange={handleLiqTypeChange}
+              options={[
+                { label: `Refined (${formatNum(safeKeep.refined_grams)}g)`, value: 'refined' },
+                { label: `Balls (${formatNum(safeKeep.balls_grams)}g)`, value: 'balls' },
+              ]}
+              style={{ marginBottom: 16 }}
+            />
+
+            <InputField
+              label={`Grams to Liquidate (Max ${formatNum(
+                liqType === 'refined' ? safeKeep.refined_grams : safeKeep.balls_grams,
+                4
+              )}g)`}
+              required
+              keyboardType="decimal-pad"
+              placeholder="0.00"
+              suffix="g"
+              value={liqGrams}
+              onChangeText={setLiqGrams}
+            />
+
+            {liqType === 'refined' && (
+              <InputField
+                label={`Water Volume (Sum: ${formatNum(safeKeep.refined_volume, 4)})`}
+                required
+                keyboardType="decimal-pad"
+                placeholder="0.00"
+                suffix="v"
+                value={liqVol}
+                onChangeText={setLiqVol}
+              />
+            )}
+
+            <InputField
+              label={liqType === 'refined' ? 'Price (23kt / Pound)' : 'Price per Blade'}
+              required
+              keyboardType="decimal-pad"
+              placeholder="0"
+              suffix="GHS"
+              value={liqPrice}
+              onChangeText={setLiqPrice}
+            />
+
+            <View style={styles.previewCard}>
+              <Text style={styles.kpiLabel}>Calculated Payout</Text>
+              <Text style={styles.previewAmt}>{formatGHS(liqCalc.totalPayout)}</Text>
+              {liqType === 'refined' && 'payableKarat' in liqCalc ? (
+                <Text style={styles.previewSub}>
+                  {liqCalc.pounds.toFixed(2)} lbs · Den {liqCalc.density.toFixed(2)} · {liqCalc.payableKarat.toFixed(2)} kt ({liqCalc.purityPercent.toFixed(2)}%)
+                </Text>
+              ) : 'totalBlades' in liqCalc ? (
+                <Text style={styles.previewSub}>
+                  {liqCalc.totalBlades.toFixed(4)} blades
+                </Text>
+              ) : null}
+            </View>
+
+            <AppButton
+              title="Review Summary"
+              icon="arrow-forward"
+              variant="primary"
+              onPress={handleProceedLiqSummary}
+            />
+          </View>
+        ) : (
+          <View>
+            <View style={styles.summaryBox}>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryKey}>Customer</Text>
+                <Text style={styles.summaryVal}>{profile.name}</Text>
+              </View>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryKey}>Gold Type</Text>
+                <Text style={styles.summaryVal}>{liqType === 'refined' ? 'Refined Gold' : 'Gold Balls'}</Text>
+              </View>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryKey}>Weight to Liquidate</Text>
+                <Text style={styles.summaryVal}>{formatNum(parseFloat(liqGrams) || 0, 4)} g</Text>
+              </View>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryKey}>Remaining Safe-Keep</Text>
+                <Text style={styles.summaryVal}>
+                  {formatNum(
+                    Math.max(
+                      0,
+                      (liqType === 'refined' ? safeKeep.refined_grams : safeKeep.balls_grams) -
+                        (parseFloat(liqGrams) || 0)
+                    ),
+                    4
+                  )}{' '}
+                  g
+                </Text>
+              </View>
+
+              {liqType === 'refined' && 'payableKarat' in liqCalc ? (
+                <>
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryKey}>Water Volume</Text>
+                    <Text style={styles.summaryVal}>{formatNum(parseFloat(liqVol) || 0, 4)}</Text>
+                  </View>
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryKey}>Pounds / Density</Text>
+                    <Text style={styles.summaryVal}>
+                      {liqCalc.pounds.toFixed(2)} lbs · {liqCalc.density.toFixed(2)}
+                    </Text>
+                  </View>
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryKey}>Payable Karat / Purity</Text>
+                    <Text style={styles.summaryVal}>
+                      {liqCalc.payableKarat.toFixed(2)} kt ({liqCalc.purityPercent.toFixed(2)}%)
+                    </Text>
+                  </View>
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryKey}>Price (23kt / lb)</Text>
+                    <Text style={styles.summaryVal}>{formatGHS(parseFloat(liqPrice) || 0)}</Text>
+                  </View>
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryKey}>Adjusted Price / lb</Text>
+                    <Text style={styles.summaryVal}>{formatGHS(liqCalc.adjustedPricePerPound)}</Text>
+                  </View>
+                  {liqCalc.discountSaved > 0 && (
+                    <View style={styles.summaryRow}>
+                      <Text style={styles.summaryKey}>Without Discount</Text>
+                      <Text style={styles.summaryVal}>{formatGHS(liqCalc.grossPayout)}</Text>
+                    </View>
+                  )}
+                </>
+              ) : 'totalBlades' in liqCalc ? (
+                <>
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryKey}>Total Blades</Text>
+                    <Text style={styles.summaryVal}>{liqCalc.totalBlades.toFixed(4)}</Text>
+                  </View>
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryKey}>Price per Blade</Text>
+                    <Text style={styles.summaryVal}>{formatGHS(parseFloat(liqPrice) || 0)}</Text>
+                  </View>
+                </>
+              ) : null}
+
+              <View style={[styles.summaryRow, styles.summaryTotalRow]}>
+                <Text style={styles.summaryTotalLabel}>Cash Payout</Text>
+                <Text style={styles.summaryTotalAmt}>{formatGHS(liqCalc.totalPayout)}</Text>
+              </View>
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <AppButton
+                title="Back"
+                variant="ghost"
+                onPress={() => setLiqStep(1)}
+                style={{ flex: 1 }}
+              />
+              <AppButton
+                title="Confirm Liquidate"
+                icon="check"
+                variant="success"
+                loading={submitting}
+                onPress={handleLiquidate}
+                style={{ flex: 1.8 }}
+              />
+            </View>
+          </View>
+        )}
       </SheetModal>
 
       <SheetModal visible={convModal} title="Smelt Balls to Refined" onClose={() => setConvModal(false)}>
@@ -569,6 +771,14 @@ const styles = StyleSheet.create({
   rowTitle: { fontFamily: Fonts.semi, fontSize: 14.5, color: Colors.textMain },
   rowSub: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textMuted, marginTop: 3 },
   rowAmount: { fontFamily: Fonts.displaySemi, fontSize: 15, color: Colors.textMain, fontVariant: ['tabular-nums'] },
-  previewCard: { backgroundColor: Colors.bgMain, borderRadius: Radii.md, padding: 16, alignItems: 'center', marginBottom: 16 },
-  previewAmt: { fontFamily: Fonts.displayBold, fontSize: 24, color: Colors.danger, marginTop: 4, fontVariant: ['tabular-nums'] },
+  previewCard: { backgroundColor: Colors.bgMain, borderRadius: Radii.lg, padding: 18, alignItems: 'center', marginBottom: 18 },
+  previewAmt: { fontFamily: Fonts.displayBold, fontSize: 28, color: Colors.textMain, marginTop: 4, fontVariant: ['tabular-nums'] },
+  previewSub: { fontFamily: Fonts.medium, fontSize: 12.5, color: Colors.textMuted, marginTop: 5, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  summaryBox: { backgroundColor: Colors.bgMain, borderRadius: Radii.lg, padding: 18, marginBottom: 18, gap: 6 },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, gap: 12 },
+  summaryKey: { fontFamily: Fonts.medium, fontSize: 13.5, color: Colors.textMuted },
+  summaryVal: { fontFamily: Fonts.semi, fontSize: 14, color: Colors.textMain, fontVariant: ['tabular-nums'], textAlign: 'right', flexShrink: 1 },
+  summaryTotalRow: { marginTop: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: Colors.border },
+  summaryTotalLabel: { fontFamily: Fonts.semi, fontSize: 15, color: Colors.textMain },
+  summaryTotalAmt: { fontFamily: Fonts.displayBold, fontSize: 24, color: Colors.success, fontVariant: ['tabular-nums'] },
 });
