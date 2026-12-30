@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useApp } from '../../src/context/AppContext';
 import { api } from '../../src/lib/api';
 import { calculateGoldBalls, calculateRefinedGold } from '../../src/lib/goldMath';
@@ -69,6 +70,8 @@ export default function CustomerProfileScreen() {
   const [liqGrams, setLiqGrams] = useState('');
   const [liqVol, setLiqVol] = useState('');
   const [liqPrice, setLiqPrice] = useState('');
+  const [availableCash, setAvailableCash] = useState<number | null>(null);
+  const [loadingCash, setLoadingCash] = useState(false);
 
   const [convModal, setConvModal] = useState(false);
   const [convBallsUsed, setConvBallsUsed] = useState('');
@@ -81,8 +84,14 @@ export default function CustomerProfileScreen() {
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
       try {
-        const res = await api.get<CustomerViewData>(`/customers/view.php?customer_id=${id}`);
+        const [res, capRes] = await Promise.all([
+          api.get<CustomerViewData>(`/customers/view.php?customer_id=${id}`),
+          api.get<{ available_cash_ghs: number }>('/capital/balance.php').catch(() => null),
+        ]);
         setData(res);
+        if (capRes && capRes.available_cash_ghs !== undefined) {
+          setAvailableCash(Number(capRes.available_cash_ghs) || 0);
+        }
       } catch (err: any) {
         showToast(err?.message || 'Failed to load profile', 'error');
       } finally {
@@ -92,6 +101,18 @@ export default function CustomerProfileScreen() {
     },
     [id, showToast]
   );
+
+  const refreshAvailableCash = useCallback(async () => {
+    setLoadingCash(true);
+    try {
+      const capRes = await api.get<{ available_cash_ghs: number }>('/capital/balance.php');
+      setAvailableCash(Number(capRes?.available_cash_ghs) || 0);
+    } catch {
+      // Keep last known value or null
+    } finally {
+      setLoadingCash(false);
+    }
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -133,6 +154,7 @@ export default function CustomerProfileScreen() {
     setLiqVol(safeKeep.refined_volume > 0 ? String(Number(safeKeep.refined_volume.toFixed(4))) : '');
     setLiqPrice('');
     setLiqModal(true);
+    refreshAvailableCash();
   };
 
   const handleLiqTypeChange = (nextType: GoldType) => {
@@ -144,6 +166,15 @@ export default function CustomerProfileScreen() {
       setLiqGrams(safeKeep.balls_grams > 0 ? String(Number(safeKeep.balls_grams.toFixed(4))) : '');
     }
   };
+
+  const isInsufficientLiquidity =
+    availableCash !== null && liqCalc.totalPayout > availableCash + 0.001;
+  const liquidityShortfall =
+    isInsufficientLiquidity && availableCash !== null
+      ? Math.max(0, liqCalc.totalPayout - availableCash)
+      : 0;
+  const balanceAfterLiq =
+    availableCash !== null ? availableCash - liqCalc.totalPayout : null;
 
   const handleProceedLiqSummary = () => {
     const g = parseFloat(liqGrams);
@@ -162,6 +193,15 @@ export default function CustomerProfileScreen() {
       return showToast(liqType === 'refined' ? 'Enter valid 23kt price per pound' : 'Enter valid price per blade', 'error');
     }
     if (liqCalc.totalPayout <= 0) return showToast('Calculated payout must be greater than 0', 'error');
+    if (availableCash === null) {
+      return showToast('Could not verify available liquidity. Try reopening the modal.', 'error');
+    }
+    if (liqCalc.totalPayout > availableCash + 0.001) {
+      return showToast(
+        `Insufficient liquidity. Available: ${formatGHS(availableCash)}, Payout: ${formatGHS(liqCalc.totalPayout)}`,
+        'error'
+      );
+    }
 
     setLiqStep(2);
   };
@@ -271,6 +311,15 @@ export default function CustomerProfileScreen() {
     const p = parseFloat(liqPrice);
     if (isNaN(g) || g <= 0 || isNaN(p) || p <= 0) return showToast('Enter valid grams and price', 'error');
     if (liqCalc.totalPayout <= 0) return showToast('Calculated payout must be > 0', 'error');
+    if (availableCash === null) {
+      return showToast('Available liquidity could not be verified.', 'error');
+    }
+    if (liqCalc.totalPayout > availableCash + 0.001) {
+      return showToast(
+        `Insufficient liquidity (${formatGHS(availableCash)} available). Inject capital first.`,
+        'error'
+      );
+    }
 
     const payload: Record<string, any> = {
       customer_id: data.profile.id,
@@ -573,6 +622,37 @@ export default function CustomerProfileScreen() {
       >
         {liqStep === 1 ? (
           <View>
+            <View
+              style={[
+                styles.liquidityBanner,
+                isInsufficientLiquidity && styles.liquidityBannerDanger,
+              ]}
+            >
+              <View style={styles.liquidityTopRow}>
+                <Text style={styles.liquidityLabel}>Company Available Liquidity</Text>
+                <Text
+                  style={[
+                    styles.liquidityVal,
+                    isInsufficientLiquidity && { color: Colors.danger },
+                  ]}
+                >
+                  {loadingCash && availableCash === null
+                    ? 'Checking...'
+                    : availableCash !== null
+                    ? formatGHS(availableCash)
+                    : 'Unavailable'}
+                </Text>
+              </View>
+              {isInsufficientLiquidity && (
+                <View style={styles.liquidityWarnRow}>
+                  <MaterialIcons name="error-outline" size={16} color={Colors.danger} />
+                  <Text style={styles.liquidityWarnText}>
+                    Insufficient cash by {formatGHS(liquidityShortfall)}. Inject capital before liquidating.
+                  </Text>
+                </View>
+              )}
+            </View>
+
             <SegmentedControl
               value={liqType}
               onChange={handleLiqTypeChange}
@@ -633,14 +713,26 @@ export default function CustomerProfileScreen() {
             </View>
 
             <AppButton
-              title="Review Summary"
-              icon="arrow-forward"
-              variant="primary"
+              title={isInsufficientLiquidity ? 'Insufficient Liquidity' : 'Review Summary'}
+              icon={isInsufficientLiquidity ? 'block' : 'arrow-forward'}
+              variant={isInsufficientLiquidity ? 'danger' : 'primary'}
+              disabled={isInsufficientLiquidity || loadingCash}
               onPress={handleProceedLiqSummary}
             />
           </View>
         ) : (
           <View>
+            {isInsufficientLiquidity && (
+              <View style={[styles.liquidityBanner, styles.liquidityBannerDanger]}>
+                <View style={styles.liquidityWarnRow}>
+                  <MaterialIcons name="error-outline" size={17} color={Colors.danger} />
+                  <Text style={styles.liquidityWarnText}>
+                    Insufficient cash by {formatGHS(liquidityShortfall)}. Liquidation is blocked to prevent a negative balance.
+                  </Text>
+                </View>
+              </View>
+            )}
+
             <View style={styles.summaryBox}>
               <View style={styles.summaryRow}>
                 <Text style={styles.summaryKey}>Customer</Text>
@@ -717,8 +809,35 @@ export default function CustomerProfileScreen() {
 
               <View style={[styles.summaryRow, styles.summaryTotalRow]}>
                 <Text style={styles.summaryTotalLabel}>Cash Payout</Text>
-                <Text style={styles.summaryTotalAmt}>{formatGHS(liqCalc.totalPayout)}</Text>
+                <Text
+                  style={[
+                    styles.summaryTotalAmt,
+                    isInsufficientLiquidity && { color: Colors.danger },
+                  ]}
+                >
+                  {formatGHS(liqCalc.totalPayout)}
+                </Text>
               </View>
+
+              {availableCash !== null && (
+                <>
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryKey}>Available Liquidity</Text>
+                    <Text style={styles.summaryVal}>{formatGHS(availableCash)}</Text>
+                  </View>
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryKey}>Balance After Payout</Text>
+                    <Text
+                      style={[
+                        styles.summaryVal,
+                        { color: (balanceAfterLiq ?? 0) < 0 ? Colors.danger : Colors.success },
+                      ]}
+                    >
+                      {formatGHS(balanceAfterLiq ?? 0)}
+                    </Text>
+                  </View>
+                </>
+              )}
             </View>
 
             <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -732,6 +851,7 @@ export default function CustomerProfileScreen() {
                 title="Confirm Liquidate"
                 icon="check"
                 variant="success"
+                disabled={isInsufficientLiquidity || availableCash === null}
                 loading={submitting}
                 onPress={handleLiquidate}
                 style={{ flex: 1.8 }}
@@ -781,4 +901,33 @@ const styles = StyleSheet.create({
   summaryTotalRow: { marginTop: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: Colors.border },
   summaryTotalLabel: { fontFamily: Fonts.semi, fontSize: 15, color: Colors.textMain },
   summaryTotalAmt: { fontFamily: Fonts.displayBold, fontSize: 24, color: Colors.success, fontVariant: ['tabular-nums'] },
+  liquidityBanner: {
+    backgroundColor: Colors.bgMain,
+    borderRadius: Radii.md,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    marginBottom: 16,
+    gap: 6,
+  },
+  liquidityBannerDanger: {
+    backgroundColor: Colors.dangerSoft,
+    borderColor: '#FECACA',
+  },
+  liquidityTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+  },
+  liquidityLabel: { fontFamily: Fonts.medium, fontSize: 13, color: Colors.textSecondary },
+  liquidityVal: {
+    fontFamily: Fonts.displaySemi,
+    fontSize: 15.5,
+    color: Colors.success,
+    fontVariant: ['tabular-nums'],
+  },
+  liquidityWarnRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  liquidityWarnText: { flex: 1, fontFamily: Fonts.semi, fontSize: 12.5, color: Colors.danger, lineHeight: 17 },
 });

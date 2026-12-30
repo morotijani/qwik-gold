@@ -62,7 +62,8 @@ try {
     $availableSafeKeep = max(0, $totalKeeper - $activeCollateral);
 
     if ($totalGramsSold > $availableSafeKeep + 0.0001) { // Adding small epsilon for float precision
-        throw new Exception("Insufficient Safe Keep balance. You requested to sell {$totalGramsSold}g, but only {$availableSafeKeep}g is available (the rest is locked as collateral).");
+        $pdo->rollBack();
+        sendResponse('error', "Insufficient Safe Keep balance. You requested to sell {$totalGramsSold}g, but only {$availableSafeKeep}g is available (the rest is locked as collateral).", [], 400);
     }
 
     // 1. UPDATE gold_vault records
@@ -118,7 +119,17 @@ try {
     $balanceStmt = $pdo->query("SELECT running_balance FROM capital_ledger ORDER BY id DESC LIMIT 1 FOR UPDATE");
     $lastLedger = $balanceStmt->fetch();
     $currentBalance = $lastLedger ? (float)$lastLedger['running_balance'] : 0.0;
-    
+
+    if ($currentBalance + 0.0001 < $totalPayoutGhs) {
+        $pdo->rollBack();
+        sendResponse(
+            'error',
+            "Insufficient Available Liquidity. Available balance is GH₵ " . number_format($currentBalance, 2) . ", but liquidation payout requires GH₵ " . number_format($totalPayoutGhs, 2) . ".",
+            [],
+            400
+        );
+    }
+
     // Negative deduction logic
     $deductionAmount = -1 * abs($totalPayoutGhs);
     $newBalance = $currentBalance + $deductionAmount;
