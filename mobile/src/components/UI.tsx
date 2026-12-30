@@ -301,6 +301,7 @@ export function SheetModal({
             </TouchableOpacity>
           </View>
           <ScrollView
+            nestedScrollEnabled
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.modalBody}

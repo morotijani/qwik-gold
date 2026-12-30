@@ -1,6 +1,6 @@
 // app/loans.tsx
 import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useApp } from '../src/context/AppContext';
@@ -123,9 +123,15 @@ export default function LoansScreen() {
 
   if (loading) return <LoadingView label="Loading loans..." />;
 
-  const matchingCusts = customers
-    .filter((c) => !custQuery.trim() || c.name.toLowerCase().includes(custQuery.trim().toLowerCase()))
-    .slice(0, 10);
+  const matchingCusts = customers.filter((c) => {
+    const q = custQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      c.name.toLowerCase().includes(q) ||
+      (c.phone || '').toLowerCase().includes(q) ||
+      (c.customer_uid || '').toLowerCase().includes(q)
+    );
+  });
 
   return (
     <View style={styles.container}>
@@ -231,30 +237,50 @@ export default function LoansScreen() {
 
       <SheetModal visible={issueVisible} title="Issue New Loan" onClose={() => setIssueVisible(false)}>
         <InputField
-          label="Search Customer"
-          placeholder="Filter customers by name..."
+          label={`Search Customer (${matchingCusts.length})`}
+          placeholder="Filter by name, phone, or ID..."
           value={custQuery}
           onChangeText={setCustQuery}
+          containerStyle={{ marginBottom: 10 }}
         />
-        <View style={styles.pickerList}>
-          {matchingCusts.map((c, i) => {
-            const active = c.id === selectedCustId;
-            return (
-              <TouchableOpacity
-                key={c.id}
-                style={[
-                  styles.pickerItem,
-                  i < matchingCusts.length - 1 && styles.pickerDivider,
-                  active && styles.pickerItemActive,
-                ]}
-                onPress={() => setSelectedCustId(c.id)}
-              >
-                <Text style={[styles.pickerName, active && { color: Colors.primary }]}>{c.name}</Text>
-                <Text style={styles.pickerMeta}>{c.phone || c.type}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        <ScrollView
+          style={styles.pickerList}
+          nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator
+        >
+          {matchingCusts.length === 0 ? (
+            <View style={{ padding: 18, alignItems: 'center' }}>
+              <Text style={styles.pickerMeta}>No matching customers found</Text>
+            </View>
+          ) : (
+            matchingCusts.map((c, i) => {
+              const active = c.id === selectedCustId;
+              return (
+                <TouchableOpacity
+                  key={c.id}
+                  activeOpacity={0.75}
+                  style={[
+                    styles.pickerItem,
+                    i < matchingCusts.length - 1 && styles.pickerDivider,
+                    active && styles.pickerItemActive,
+                  ]}
+                  onPress={() => setSelectedCustId(c.id)}
+                >
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={[styles.pickerName, active && { color: Colors.cobalt }]} numberOfLines={1}>
+                      {c.name}
+                    </Text>
+                    <Text style={styles.pickerMeta} numberOfLines={1}>
+                      {c.phone || c.type}
+                    </Text>
+                  </View>
+                  {active ? <MaterialIcons name="check-circle" size={20} color={Colors.cobalt} /> : null}
+                </TouchableOpacity>
+              );
+            })
+          )}
+        </ScrollView>
         <InputField
           label="Principal Amount"
           required
@@ -392,16 +418,15 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   pickerList: {
-    maxHeight: 164,
-    borderWidth: 1,
+    maxHeight: 220,
+    borderWidth: 1.5,
     borderColor: Colors.border,
     borderRadius: Radii.md,
-    overflow: 'hidden',
     backgroundColor: Colors.white,
   },
   pickerItem: {
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: 12,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',

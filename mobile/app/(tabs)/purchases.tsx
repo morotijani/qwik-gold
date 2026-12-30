@@ -4,6 +4,7 @@ import {
   Alert,
   FlatList,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -126,10 +127,13 @@ export default function PurchasesScreen() {
 
   const filteredCustomers = useMemo(() => {
     const q = custSearch.trim().toLowerCase();
-    if (!q) return customers.slice(0, 12);
-    return customers
-      .filter((c) => c.name.toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q))
-      .slice(0, 12);
+    if (!q) return customers;
+    return customers.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        (c.phone || '').toLowerCase().includes(q) ||
+        (c.customer_uid || '').toLowerCase().includes(q)
+    );
   }, [customers, custSearch]);
 
   const selectedCustomer = customers.find((c) => c.id === selectedCustomerId);
@@ -349,27 +353,56 @@ export default function PurchasesScreen() {
             ) : (
               <View style={{ marginBottom: 16 }}>
                 <InputField
-                  label="Select Registered Customer"
+                  label={`Select Registered Customer (${filteredCustomers.length})`}
                   required
-                  placeholder="Type to filter customers..."
+                  placeholder="Search by name, phone, or ID..."
                   value={custSearch}
                   onChangeText={setCustSearch}
+                  containerStyle={{ marginBottom: 10 }}
                 />
-                <View style={styles.pickerList}>
-                  {filteredCustomers.map((c) => {
-                    const selected = c.id === selectedCustomerId;
-                    return (
-                      <TouchableOpacity
-                        key={c.id}
-                        style={[styles.pickerItem, selected && { backgroundColor: Colors.primarySoft }]}
-                        onPress={() => setSelectedCustomerId(c.id)}
-                      >
-                        <Text style={[styles.pickerName, selected && { color: Colors.primary }]}>{c.name}</Text>
-                        <Text style={styles.pickerMeta}>{c.phone || c.type}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                <ScrollView
+                  style={styles.pickerList}
+                  nestedScrollEnabled
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator
+                >
+                  {filteredCustomers.length === 0 ? (
+                    <View style={styles.pickerEmpty}>
+                      <Text style={styles.pickerMeta}>No matching customers found</Text>
+                    </View>
+                  ) : (
+                    filteredCustomers.map((c, idx) => {
+                      const selected = c.id === selectedCustomerId;
+                      return (
+                        <TouchableOpacity
+                          key={c.id}
+                          activeOpacity={0.75}
+                          style={[
+                            styles.pickerItem,
+                            idx < filteredCustomers.length - 1 && styles.pickerDivider,
+                            selected && { backgroundColor: Colors.primarySoft },
+                          ]}
+                          onPress={() => setSelectedCustomerId(c.id)}
+                        >
+                          <View style={{ flex: 1, marginRight: 8 }}>
+                            <Text
+                              style={[styles.pickerName, selected && { color: Colors.cobalt }]}
+                              numberOfLines={1}
+                            >
+                              {c.name}
+                            </Text>
+                            <Text style={styles.pickerMeta} numberOfLines={1}>
+                              {c.phone || c.type}
+                            </Text>
+                          </View>
+                          {selected ? (
+                            <MaterialIcons name="check-circle" size={20} color={Colors.cobalt} />
+                          ) : null}
+                        </TouchableOpacity>
+                      );
+                    })
+                  )}
+                </ScrollView>
               </View>
             )}
 
@@ -619,10 +652,12 @@ const styles = StyleSheet.create({
   paidAmount: { fontFamily: Fonts.displaySemi, fontSize: 16, color: Colors.textMain, fontVariant: ['tabular-nums'] },
   txnRef: { fontFamily: Fonts.mono, fontSize: 11, color: Colors.textLight, marginTop: 3 },
   fieldLabel: { fontFamily: Fonts.semi, fontSize: 13, color: Colors.textSecondary, marginBottom: 8 },
-  pickerList: { maxHeight: 160, borderWidth: 1, borderColor: Colors.border, borderRadius: Radii.md, overflow: 'hidden' },
-  pickerItem: { padding: 12, borderBottomWidth: 1, borderBottomColor: Colors.divider, flexDirection: 'row', justifyContent: 'space-between' },
-  pickerName: { fontFamily: Fonts.semi, fontSize: 14, color: Colors.textMain },
-  pickerMeta: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textMuted },
+  pickerList: { maxHeight: 220, borderWidth: 1.5, borderColor: Colors.border, borderRadius: Radii.md, backgroundColor: Colors.white },
+  pickerItem: { paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  pickerDivider: { borderBottomWidth: 1, borderBottomColor: Colors.divider },
+  pickerEmpty: { padding: 18, alignItems: 'center' },
+  pickerName: { fontFamily: Fonts.semi, fontSize: 14.5, color: Colors.textMain },
+  pickerMeta: { fontFamily: Fonts.regular, fontSize: 12.5, color: Colors.textMuted, marginTop: 2 },
   previewBox: { backgroundColor: Colors.bgMain, borderRadius: Radii.md, padding: 16, marginBottom: 16, gap: 6 },
   previewRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 3 },
   previewKey: { fontFamily: Fonts.medium, fontSize: 13, color: Colors.textMuted },
