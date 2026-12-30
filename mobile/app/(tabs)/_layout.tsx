@@ -1,15 +1,19 @@
 // app/(tabs)/_layout.tsx
 import React from 'react';
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../src/context/AppContext';
 import { Colors, Fonts } from '../../src/theme';
 
 export default function TabsLayout() {
-  const { isSalesperson, settings } = useApp();
+  const { user, hasSeenOnboarding, isSalesperson, settings } = useApp();
   const insets = useSafeAreaInsets();
   const bottomPad = Math.max(insets.bottom, 10);
+
+  if (!user) {
+    return <Redirect href={hasSeenOnboarding ? '/welcome' : '/onboarding'} />;
+  }
 
   return (
     <Tabs

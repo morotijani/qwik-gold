@@ -26,6 +26,7 @@ export const STORAGE_KEYS = {
   USER: 'qwik_gold_user',
   SETTINGS: 'qwik_gold_settings',
   API_URL: 'qwik_gold_api_url',
+  ONBOARDING_DONE: 'qwik_gold_onboarding_done',
 };
 
 class ApiClient {

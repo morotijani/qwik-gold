@@ -28,6 +28,8 @@ export interface PurchasePrefill {
 
 interface AppContextValue {
   isReady: boolean;
+  hasSeenOnboarding: boolean;
+  completeOnboarding: () => Promise<void>;
   user: AuthUser | null;
   settings: SystemSettings;
   apiUrl: string;
@@ -50,6 +52,7 @@ const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isReady, setIsReady] = useState(false);
+  const [hasSeenOnboarding, setHasSeenOnboarding] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
   const [apiUrl, setApiUrlState] = useState<string>(DEFAULT_API_URL);
@@ -106,6 +109,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return settings;
   }, [settings]);
 
+  const completeOnboarding = useCallback(async () => {
+    setHasSeenOnboarding(true);
+    await AsyncStorage.setItem(STORAGE_KEYS.ONBOARDING_DONE, '1').catch(() => {});
+  }, []);
+
   const logout = useCallback(async () => {
     await api.setToken(null);
     await AsyncStorage.removeItem(STORAGE_KEYS.USER);
@@ -123,10 +131,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         await api.hydrate();
         setApiUrlState(api.baseUrl);
 
-        const [savedUser, savedSettings] = await Promise.all([
+        const [savedUser, savedSettings, savedOnboarding] = await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.USER),
           AsyncStorage.getItem(STORAGE_KEYS.SETTINGS),
+          AsyncStorage.getItem(STORAGE_KEYS.ONBOARDING_DONE),
         ]);
+
+        if (savedOnboarding === '1') {
+          setHasSeenOnboarding(true);
+        }
 
         if (savedSettings) {
           try {
@@ -187,6 +200,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     <AppContext.Provider
       value={{
         isReady,
+        hasSeenOnboarding,
+        completeOnboarding,
         user,
         settings,
         apiUrl,

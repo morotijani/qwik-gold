@@ -33,7 +33,7 @@ interface VaultStatus {
 }
 
 export default function DashboardScreen() {
-  const { user, settings, isAdmin, isSalesperson, showToast } = useApp();
+  const { user, hasSeenOnboarding, settings, isAdmin, isSalesperson, showToast } = useApp();
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
@@ -54,7 +54,7 @@ export default function DashboardScreen() {
 
   const loadData = useCallback(
     async (isRefresh = false) => {
-      if (isSalesperson) return;
+      if (!user || isSalesperson) return;
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
       try {
@@ -73,7 +73,7 @@ export default function DashboardScreen() {
         setRefreshing(false);
       }
     },
-    [isSalesperson, showToast]
+    [user, isSalesperson, showToast]
   );
 
   useFocusEffect(
@@ -81,6 +81,10 @@ export default function DashboardScreen() {
       loadData();
     }, [loadData])
   );
+
+  if (!user) {
+    return <Redirect href={hasSeenOnboarding ? '/welcome' : '/onboarding'} />;
+  }
 
   if (isSalesperson) {
     return <Redirect href="/(tabs)/calculator" />;

@@ -11,14 +11,18 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useApp } from '../src/context/AppContext';
 import { api, DEFAULT_API_URL, getDetectedLocalApiUrl } from '../src/lib/api';
 import { AppButton, InputField } from '../src/components/UI';
 import { Colors, Fonts, Radii, Shadows } from '../src/theme';
 
+const BRAND_LOGO = require('../assets/images/brand-logo.png');
+
 export default function LoginScreen() {
   const { settings, apiUrl, login, updateApiUrl, showToast } = useApp();
+  const router = useRouter();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -31,7 +35,19 @@ export default function LoginScreen() {
   const [testingUrl, setTestingUrl] = useState(false);
   const detectedLocalUrl = getDetectedLocalApiUrl();
 
-  const logoUri = api.resolveAssetUrl(settings.company_logo);
+  const isCustomLogo =
+    Boolean(settings.company_logo) &&
+    settings.company_logo !== 'assets/img/logo.png' &&
+    settings.company_logo !== 'assets/img/icon-512x512.png';
+  const logoUri = isCustomLogo ? api.resolveAssetUrl(settings.company_logo) : null;
+
+  const handleBackToCalculator = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/welcome');
+    }
+  };
 
   const handleSignIn = async () => {
     if (!username.trim() || !password) {
@@ -82,6 +98,17 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <View style={styles.topNav}>
+        <TouchableOpacity
+          activeOpacity={0.75}
+          onPress={handleBackToCalculator}
+          style={styles.backBtn}
+        >
+          <MaterialIcons name="arrow-back" size={18} color={Colors.textMain} />
+          <Text style={styles.backBtnText}>Calculator</Text>
+        </TouchableOpacity>
+      </View>
+
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
@@ -92,20 +119,18 @@ export default function LoginScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.brandBlock}>
-            {logoUri && !logoError ? (
-              <View style={styles.logoFrame}>
+            <View style={styles.logoFrame}>
+              {logoUri && !logoError ? (
                 <Image
                   source={{ uri: logoUri }}
                   style={styles.logoImg}
                   resizeMode="contain"
                   onError={() => setLogoError(true)}
                 />
-              </View>
-            ) : (
-              <View style={styles.defaultEmblem}>
-                <MaterialIcons name="diamond" size={30} color={Colors.white} />
-              </View>
-            )}
+              ) : (
+                <Image source={BRAND_LOGO} style={styles.brandLogoImg} resizeMode="contain" />
+              )}
+            </View>
             <Text style={styles.companyName}>{settings.company_name || 'Qwik Gold'}</Text>
             <Text style={styles.companyTagline}>
               {settings.company_tagline || 'Precious Metals Ledger & Valuation'}
@@ -236,37 +261,55 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.bgMain },
+  topNav: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Colors.white,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: Radii.pill,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    ...Shadows.card,
+  },
+  backBtnText: {
+    fontFamily: Fonts.semi,
+    fontSize: 13,
+    color: Colors.textMain,
+  },
   scroll: {
     flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: 24,
-    paddingVertical: 32,
+    paddingVertical: 24,
   },
   brandBlock: {
     alignItems: 'center',
-    marginBottom: 32,
+    marginBottom: 28,
   },
   logoFrame: {
+    minWidth: 68,
     height: 68,
-    paddingHorizontal: 16,
-    borderRadius: 18,
+    paddingHorizontal: 14,
+    borderRadius: 20,
     backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
     ...Shadows.card,
   },
   logoImg: { height: 48, width: 150 },
-  defaultEmblem: {
-    width: 60,
-    height: 60,
-    borderRadius: 18,
-    backgroundColor: Colors.bgDark,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-    ...Shadows.elevated,
-  },
+  brandLogoImg: { height: 48, width: 48 },
   companyName: {
     fontFamily: Fonts.displayBold,
     fontSize: 26,

@@ -19,13 +19,13 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { AppProvider, useApp } from '../src/context/AppContext';
 import { ToastBanner } from '../src/components/UI';
-import { SplashOverlay } from '../src/components/SplashOverlay';
+import { SPLASH_BG_BLUE, SplashOverlay } from '../src/components/SplashOverlay';
 import { Colors, Fonts } from '../src/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootNavigator() {
-  const { isReady, user, settings, toast } = useApp();
+  const { isReady, hasSeenOnboarding, user, purchasePrefill, toast } = useApp();
   const segments = useSegments();
   const router = useRouter();
   const [showSplash, setShowSplash] = useState(true);
@@ -43,7 +43,6 @@ function RootNavigator() {
   const fontsReady = fontsLoaded || Boolean(fontError);
   const appReady = isReady && fontsReady;
 
-  // Hide the native OS splash screen as soon as our custom JS SplashOverlay is ready to display
   useEffect(() => {
     if (fontsReady) {
       SplashScreen.hideAsync().catch(() => {});
@@ -52,31 +51,35 @@ function RootNavigator() {
 
   useEffect(() => {
     if (!appReady) return;
-    const inLogin = segments[0] === 'login';
+    const currentRoot = segments[0];
+    const inPublicRoute = currentRoot === 'onboarding' || currentRoot === 'welcome' || currentRoot === 'login';
 
-    if (!user && !inLogin) {
-      router.replace('/login');
-    } else if (user && inLogin) {
-      if (user.role === 'salesperson') {
+    if (!user && !inPublicRoute) {
+      router.replace(hasSeenOnboarding ? '/welcome' : '/onboarding');
+    } else if (user && inPublicRoute) {
+      if (purchasePrefill && purchasePrefill.grams.trim().length > 0) {
+        router.replace('/(tabs)/purchases');
+      } else if (user.role === 'salesperson') {
         router.replace('/(tabs)/calculator');
       } else {
         router.replace('/(tabs)');
       }
     }
-  }, [appReady, user, segments, router]);
+  }, [appReady, hasSeenOnboarding, user, segments, router, purchasePrefill]);
 
   const handleSplashFinish = useCallback(() => {
     setShowSplash(false);
   }, []);
 
   if (!fontsReady) {
-    // Keep the exact #0F172A backdrop while fonts finish loading (under the native splash)
-    return <View style={{ flex: 1, backgroundColor: Colors.bgDark }} />;
+    return <View style={{ flex: 1, backgroundColor: SPLASH_BG_BLUE }} />;
   }
 
+  const isLightStatusBar = showSplash || segments[0] === 'onboarding';
+
   return (
-    <View style={{ flex: 1, backgroundColor: showSplash ? Colors.bgDark : Colors.bgMain }}>
-      <StatusBar style={showSplash ? 'light' : 'dark'} />
+    <View style={{ flex: 1, backgroundColor: showSplash ? SPLASH_BG_BLUE : Colors.bgMain }}>
+      <StatusBar style={isLightStatusBar ? 'light' : 'dark'} />
       {appReady ? (
         <Stack
           screenOptions={{
@@ -92,6 +95,8 @@ function RootNavigator() {
             contentStyle: { backgroundColor: Colors.bgMain },
           }}
         >
+          <Stack.Screen name="onboarding" options={{ headerShown: false, animation: 'fade' }} />
+          <Stack.Screen name="welcome" options={{ headerShown: false }} />
           <Stack.Screen name="login" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="customer/[id]" options={{ title: 'Customer Profile' }} />
@@ -108,18 +113,10 @@ function RootNavigator() {
           <Stack.Screen name="help" options={{ title: 'Help & Formulas' }} />
         </Stack>
       ) : (
-        <View style={{ flex: 1, backgroundColor: Colors.bgDark }} />
+        <View style={{ flex: 1, backgroundColor: SPLASH_BG_BLUE }} />
       )}
 
-      {showSplash && (
-        <SplashOverlay
-          ready={appReady}
-          companyName={settings.company_name}
-          companyTagline={settings.company_tagline}
-          companyLogo={settings.company_logo}
-          onFinish={handleSplashFinish}
-        />
-      )}
+      {showSplash && <SplashOverlay ready={appReady} onFinish={handleSplashFinish} />}
 
       <ToastBanner toast={toast} />
     </View>
