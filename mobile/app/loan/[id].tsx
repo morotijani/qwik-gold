@@ -324,14 +324,16 @@ export default function LoanDetailsScreen() {
           {loan.issuer_name ? ` · ${loan.issuer_name}` : ''}
         </Text>
 
-        <View style={styles.principalRow}>
-          <View>
-            <Text style={styles.heroMetricLabel}>Remaining Principal</Text>
-            <Text style={styles.heroPrincipal}>{formatGHS(loan.principal_amount)}</Text>
-          </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={styles.heroMetricLabel}>Original</Text>
-            <Text style={styles.origVal}>{formatGHS(loan.original_principal || loan.principal_amount)}</Text>
+        <View style={styles.principalBlock}>
+          <Text style={styles.heroMetricLabel}>Remaining Principal</Text>
+          <Text style={styles.heroPrincipal} numberOfLines={1} adjustsFontSizeToFit>
+            {formatGHS(loan.principal_amount)}
+          </Text>
+          <View style={styles.originalRow}>
+            <Text style={styles.originalLabel}>Original Principal</Text>
+            <Text style={styles.origVal} numberOfLines={1} adjustsFontSizeToFit>
+              {formatGHS(loan.original_principal || loan.principal_amount)}
+            </Text>
           </View>
         </View>
 
@@ -523,14 +525,16 @@ export default function LoanDetailsScreen() {
 
             {cashChangeDue > 0 && (
               <View style={styles.balanceBackCallout}>
-                <MaterialIcons name="account-balance-wallet" size={20} color={Colors.gold} />
-                <View style={{ flex: 1 }}>
+                <View style={styles.balanceBackCalloutHeader}>
+                  <MaterialIcons name="account-balance-wallet" size={18} color={Colors.gold} />
                   <Text style={styles.balanceBackCalloutTitle}>Balance Back to Borrower</Text>
-                  <Text style={styles.balanceBackCalloutSub}>
-                    Cash exceeds principal — return this change to {loan.customer_name}.
-                  </Text>
                 </View>
-                <Text style={styles.balanceBackCalloutAmt}>{formatGHS(cashChangeDue)}</Text>
+                <Text style={styles.balanceBackCalloutAmt} numberOfLines={1} adjustsFontSizeToFit>
+                  {formatGHS(cashChangeDue)}
+                </Text>
+                <Text style={styles.balanceBackCalloutSub}>
+                  Cash exceeds principal — return this change to {loan.customer_name}.
+                </Text>
               </View>
             )}
 
@@ -563,16 +567,20 @@ export default function LoanDetailsScreen() {
                 <Text style={styles.principalBannerLabel}>
                   {isSellKeepLoan ? 'Loan Principal (Stays Open)' : 'Outstanding Principal'}
                 </Text>
-                <Text style={styles.principalBannerVal}>{formatGHS(currentPrincipal)}</Text>
+                <Text style={styles.principalBannerVal} numberOfLines={1} adjustsFontSizeToFit>
+                  {formatGHS(currentPrincipal)}
+                </Text>
               </View>
               {availableCash !== null && (
-                <View style={{ alignItems: 'flex-end' }}>
+                <View style={{ flex: 1, alignItems: 'flex-end' }}>
                   <Text style={styles.principalBannerLabel}>Office Cash</Text>
                   <Text
                     style={[
                       styles.officeCashSmall,
                       isInsufficientLiquidity && { color: Colors.danger },
                     ]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
                   >
                     {loadingCash ? '...' : formatGHS(availableCash, 0)}
                   </Text>
@@ -816,18 +824,20 @@ export default function LoanDetailsScreen() {
             {/* Prominent Balance Back to Borrower Callout */}
             {goldBalanceBackToBorrower > 0 && (
               <View style={styles.balanceBackCallout}>
-                <MaterialIcons name="account-balance-wallet" size={20} color={Colors.gold} />
-                <View style={{ flex: 1 }}>
+                <View style={styles.balanceBackCalloutHeader}>
+                  <MaterialIcons name="account-balance-wallet" size={18} color={Colors.gold} />
                   <Text style={styles.balanceBackCalloutTitle}>
                     {isSellKeepLoan ? 'Cash Payout to Borrower' : 'Balance Back to Borrower'}
                   </Text>
-                  <Text style={styles.balanceBackCalloutSub}>
-                    {isSellKeepLoan
-                      ? 'Paid from office cash; loan remains active as standard.'
-                      : 'Gold value exceeds loan — pay this balance back to borrower.'}
-                  </Text>
                 </View>
-                <Text style={styles.balanceBackCalloutAmt}>{formatGHS(goldBalanceBackToBorrower)}</Text>
+                <Text style={styles.balanceBackCalloutAmt} numberOfLines={1} adjustsFontSizeToFit>
+                  {formatGHS(goldBalanceBackToBorrower)}
+                </Text>
+                <Text style={styles.balanceBackCalloutSub}>
+                  {isSellKeepLoan
+                    ? 'Paid from office cash; loan remains active as standard.'
+                    : 'Gold value exceeds loan — pay this balance back to borrower.'}
+                </Text>
               </View>
             )}
 
@@ -880,10 +890,7 @@ const styles = StyleSheet.create({
     color: Colors.textMuted,
     marginTop: 4,
   },
-  principalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
+  principalBlock: {
     marginTop: 18,
     paddingTop: 16,
     borderTopWidth: 1,
@@ -896,16 +903,32 @@ const styles = StyleSheet.create({
   },
   heroPrincipal: {
     fontFamily: Fonts.displayBold,
-    fontSize: 30,
+    fontSize: 34,
     color: Colors.textMain,
-    marginTop: 3,
+    letterSpacing: -0.9,
+    marginTop: 4,
     fontVariant: ['tabular-nums'],
+  },
+  originalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: Colors.bgMain,
+    borderRadius: Radii.sm,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    marginTop: 12,
+    gap: 12,
+  },
+  originalLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: 13,
+    color: Colors.textMuted,
   },
   origVal: {
     fontFamily: Fonts.displaySemi,
-    fontSize: 16,
+    fontSize: 15,
     color: Colors.textSecondary,
-    marginTop: 4,
     fontVariant: ['tabular-nums'],
   },
   colBox: {
@@ -968,6 +991,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
     backgroundColor: Colors.bgMain,
     borderRadius: Radii.md,
     paddingHorizontal: 14,
@@ -1064,16 +1088,21 @@ const styles = StyleSheet.create({
     borderRadius: Radii.lg,
     padding: 16,
     marginBottom: 18,
+    gap: 4,
+  },
+  balanceBackCalloutHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 7,
   },
-  balanceBackCalloutTitle: { fontFamily: Fonts.semi, fontSize: 13.5, color: Colors.gold },
-  balanceBackCalloutSub: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.textSecondary, marginTop: 2, lineHeight: 17 },
+  balanceBackCalloutTitle: { fontFamily: Fonts.semi, fontSize: 13, color: Colors.gold },
+  balanceBackCalloutSub: { fontFamily: Fonts.regular, fontSize: 12.5, color: Colors.textSecondary, marginTop: 2, lineHeight: 18 },
   balanceBackCalloutAmt: {
     fontFamily: Fonts.displayBold,
-    fontSize: 20,
+    fontSize: 26,
     color: Colors.textMain,
+    letterSpacing: -0.6,
+    marginTop: 2,
     fontVariant: ['tabular-nums'],
   },
   dangerBanner: {
