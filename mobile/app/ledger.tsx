@@ -9,6 +9,7 @@ import { calculateRefinedGold } from '../src/lib/goldMath';
 import { formatDateTime, formatGHS, formatNum } from '../src/lib/format';
 import {
   AppButton,
+  Badge,
   Card,
   EmptyState,
   InputField,
@@ -26,6 +27,16 @@ interface VaultStats {
   refined_gold: { grams: number; volume: number; guessed_value: number };
   hold_gold_balls: { grams: number; total_balls_blades: number; guessed_value: number };
   hold_refined_gold: { grams: number; volume: number; guessed_value: number };
+}
+
+interface SaleDetailsPayload {
+  sale: MarketSaleItem & { transaction_ref?: string | null };
+  merged_sales: (MarketSaleItem & { total_cost?: number | string })[];
+  constituents: {
+    smelted: { count: number; grams: number };
+    direct_purchased: { count: number; grams: number };
+    total_items: number;
+  };
 }
 
 export default function LedgerVaultScreen() {
@@ -49,6 +60,37 @@ export default function LedgerVaultScreen() {
   const [saleNotes, setSaleNotes] = useState('');
 
   const [detailSale, setDetailSale] = useState<MarketSaleItem | null>(null);
+  const [saleDetails, setSaleDetails] = useState<SaleDetailsPayload | null>(null);
+  const [loadingDetails, setLoadingDetails] = useState(false);
+
+  const openSaleDetails = async (sale: MarketSaleItem) => {
+    setDetailSale(sale);
+    setSaleDetails(null);
+    setLoadingDetails(true);
+    try {
+      const res = await api.get<SaleDetailsPayload>(`/ledger/sold_gold_details.php?sale_id=${sale.id}`);
+      if (res?.sale) {
+        setSaleDetails({
+          ...res,
+          sale: {
+            ...sale,
+            ...res.sale,
+            handler_name: res.sale.handler_name || sale.handler_name,
+          },
+          merged_sales: Array.isArray(res.merged_sales) ? res.merged_sales : [],
+          constituents: res.constituents || {
+            smelted: { count: 0, grams: 0 },
+            direct_purchased: { count: 0, grams: 0 },
+            total_items: 0,
+          },
+        });
+      }
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to load full sale details', 'error');
+    } finally {
+      setLoadingDetails(false);
+    }
+  };
 
   const loadData = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -342,7 +384,7 @@ export default function LedgerVaultScreen() {
               <TouchableOpacity
                 key={sale.id}
                 activeOpacity={0.72}
-                onPress={() => setDetailSale(sale)}
+                onPress={() => openSaleDetails(sale)}
                 style={[styles.saleRow, idx < sales.length - 1 && styles.divider]}
               >
                 <View
@@ -497,69 +539,302 @@ export default function LedgerVaultScreen() {
         />
       </SheetModal>
 
-      {/* SALE DETAILS MODAL */}
+      {/* SALE DETAILS MODAL — FULL WEB PARITY */}
       <SheetModal
         visible={!!detailSale}
-        title={detailSale?.sale_uid || 'Sale Details'}
-        onClose={() => setDetailSale(null)}
+        title="Sold Gold Details"
+        onClose={() => {
+          setDetailSale(null);
+          setSaleDetails(null);
+        }}
       >
-        {detailSale && (
-          <View style={{ gap: 12 }}>
-            <View style={styles.previewBox}>
-              <View style={styles.previewRow}>
-                <Text style={styles.previewKey}>Type / Status</Text>
-                <Text style={styles.previewVal}>
-                  {detailSale.gold_type.toUpperCase()} · {detailSale.status.toUpperCase()}
-                </Text>
+        {detailSale && (() => {
+          const s = saleDetails?.sale || detailSale;
+          const consts = saleDetails?.constituents;
+          const merged = saleDetails?.merged_sales || [];
+          const isCompleted = s.status === 'completed';
+          const isBalls = s.gold_type === 'balls';
+
+          const costBasis = Number(s.total_cost) || 0;
+          const actualCash = Number(s.actual_cash ?? s.estimated_cash) || 0;
+          const estCash = Number(s.estimated_cash) || 0;
+          const hasProfit =
+            isAdmin &&
+            ((s.net_profit_ghs !== null && s.net_profit_ghs !== undefined) || s.total_cost !== undefined);
+          const netDiff =
+            s.net_profit_ghs !== null && s.net_profit_ghs !== undefined
+              ? Number(s.net_profit_ghs)
+              : actualCash - costBasis;
+          const isProfit = netDiff >= 0;
+
+          return loadingDetails && !saleDetails ? (
+            <LoadingView label="Loading full sale details..." />
+          ) : (
+            <View style={{ gap: 14 }}>
+              {/* Header */}
+              <View style={styles.detailHeaderCard}>
+                <View style={styles.detailHeaderTop}>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={styles.detailRef} numberOfLines={1}>
+                      {s.transaction_ref || s.sale_uid || `SALE-${s.id}`}
+                    </Text>
+                    <Text style={styles.detailDate}>
+                      {formatDateTime(s.created_at)} · {isBalls ? 'Gold Balls' : 'Refined Gold'}
+                    </Text>
+                    {s.handler_name ? (
+                      <Text style={styles.detailHandler}>Handled by {s.handler_name}</Text>
+                    ) : null}
+                  </View>
+                  <Badge
+                    label={isCompleted ? 'Completed' : 'Pending'}
+                    icon={isCompleted ? 'check-circle' : 'schedule'}
+                    color={isCompleted ? Colors.success : Colors.gold}
+                    bg={isCompleted ? Colors.successSoft : Colors.goldSoft}
+                  />
+                </View>
               </View>
-              <View style={styles.previewRow}>
-                <Text style={styles.previewKey}>Weight</Text>
-                <Text style={styles.previewVal}>
-                  {formatNum(detailSale.actual_grams_market || detailSale.total_grams, 4)} g
-                </Text>
-              </View>
-              <View style={styles.previewRow}>
-                <Text style={styles.previewKey}>Revenue</Text>
-                <Text style={[styles.previewVal, { color: Colors.success }]}>
-                  {formatGHS(detailSale.actual_cash ?? detailSale.estimated_cash)}
-                </Text>
-              </View>
-              {isAdmin && detailSale.total_cost !== undefined && (
-                <View style={styles.previewRow}>
-                  <Text style={styles.previewKey}>Cost Basis</Text>
-                  <Text style={styles.previewVal}>{formatGHS(detailSale.total_cost)}</Text>
+
+              {/* Stock Origins */}
+              {consts && consts.total_items > 0 && (
+                <View style={styles.detailSectionCard}>
+                  <Text style={styles.detailSectionLabel}>
+                    Stock Origins ({consts.total_items} {consts.total_items === 1 ? 'batch' : 'batches'})
+                  </Text>
+                  <View style={styles.originGrid}>
+                    {consts.smelted.count > 0 && (
+                      <View style={styles.originTile}>
+                        <View style={styles.originTitleRow}>
+                          <MaterialIcons name="local-fire-department" size={15} color={Colors.goldBright} />
+                          <Text style={[styles.originTitle, { color: Colors.gold }]}>Converted / Smelted</Text>
+                        </View>
+                        <Text style={styles.originGrams}>{formatNum(consts.smelted.grams, 2)} g</Text>
+                        <Text style={styles.originCount}>
+                          {consts.smelted.count} {consts.smelted.count === 1 ? 'lot' : 'lots'}
+                        </Text>
+                      </View>
+                    )}
+                    {consts.direct_purchased.count > 0 && (
+                      <View style={styles.originTile}>
+                        <View style={styles.originTitleRow}>
+                          <MaterialIcons name="shopping-bag" size={15} color={Colors.primary} />
+                          <Text style={[styles.originTitle, { color: Colors.cobalt }]}>Direct Purchased</Text>
+                        </View>
+                        <Text style={styles.originGrams}>{formatNum(consts.direct_purchased.grams, 2)} g</Text>
+                        <Text style={styles.originCount}>
+                          {consts.direct_purchased.count} {consts.direct_purchased.count === 1 ? 'lot' : 'lots'}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
                 </View>
               )}
-              {isAdmin && detailSale.net_profit_ghs !== null && detailSale.net_profit_ghs !== undefined && (
-                <View style={styles.previewRow}>
-                  <Text style={styles.previewKey}>Net Profit</Text>
+
+              {/* Merged Sub-Sales */}
+              {merged.length > 0 && (
+                <View style={styles.mergedSectionCard}>
+                  <View style={styles.originTitleRow}>
+                    <MaterialIcons name="call-merge" size={16} color={Colors.purple} />
+                    <Text style={[styles.detailSectionLabel, { color: Colors.purple, marginBottom: 0 }]}>
+                      Merged From ({merged.length} Sales)
+                    </Text>
+                  </View>
+                  <View style={{ gap: 8, marginTop: 10 }}>
+                    {merged.map((ms) => (
+                      <View key={ms.id} style={styles.mergedRow}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.mergedTitle}>
+                            {ms.sale_uid || `SALE-${ms.id}`} · {ms.gold_type === 'balls' ? 'Balls' : 'Refined'}
+                          </Text>
+                          <Text style={styles.mergedSub}>
+                            {formatNum(ms.total_grams, 4)} g
+                            {isAdmin && ms.total_cost !== undefined
+                              ? ` · Cap ${formatGHS(ms.total_cost)}`
+                              : ''}
+                          </Text>
+                        </View>
+                        <Text style={styles.mergedEst}>Est {formatGHS(ms.estimated_cash)}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              {/* Full Financial & Physical Breakdown Cards */}
+              {isBalls ? (
+                <>
+                  <View style={styles.detailSectionCard}>
+                    <View style={styles.cardHeaderRow}>
+                      <MaterialIcons name="scatter-plot" size={17} color={Colors.goldBright} />
+                      <Text style={styles.cardHeaderTitle}>Original Gold Balls</Text>
+                    </View>
+                    <View style={styles.previewRow}>
+                      <Text style={styles.previewKey}>Est. Weight</Text>
+                      <Text style={styles.previewVal}>{formatNum(s.total_grams, 4)} g</Text>
+                    </View>
+                    <View style={styles.previewRow}>
+                      <Text style={styles.previewKey}>Est. Blades</Text>
+                      <Text style={styles.previewVal}>{formatNum(s.total_blades || 0, 4)}</Text>
+                    </View>
+                    {isAdmin && (
+                      <View style={styles.detailSubTotalRow}>
+                        <Text style={styles.detailSubTotalLabel}>Total Capital Spent</Text>
+                        <Text style={styles.detailSubTotalVal} numberOfLines={1} adjustsFontSizeToFit>
+                          {formatGHS(costBasis)}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+
+                  <View style={styles.detailSectionCard}>
+                    <View style={styles.cardHeaderRow}>
+                      <MaterialIcons name="diamond" size={17} color={Colors.success} />
+                      <Text style={styles.cardHeaderTitle}>Converted Refined Gold</Text>
+                    </View>
+                    <View style={styles.previewRow}>
+                      <Text style={styles.previewKey}>Refined Weight</Text>
+                      <Text style={styles.previewVal}>{formatNum(s.actual_grams_market || 0, 4)} g</Text>
+                    </View>
+                    <View style={styles.previewRow}>
+                      <Text style={styles.previewKey}>Refined Volume</Text>
+                      <Text style={styles.previewVal}>{formatNum(s.actual_volume_market || 0, 4)}</Text>
+                    </View>
+                    <View style={styles.previewRow}>
+                      <Text style={styles.previewKey}>Local Price</Text>
+                      <Text style={styles.previewVal}>{formatGHS(s.actual_local_price || s.estimated_local_price || 0)}</Text>
+                    </View>
+                    <View style={styles.detailSubTotalRow}>
+                      <Text style={styles.detailSubTotalLabel}>Est. Total Cash</Text>
+                      <Text
+                        style={[styles.detailSubTotalVal, { color: Colors.success }]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                      >
+                        {formatGHS(actualCash)}
+                      </Text>
+                    </View>
+                  </View>
+                </>
+              ) : (
+                <>
+                  <View style={styles.detailSectionCard}>
+                    <View style={styles.cardHeaderRow}>
+                      <MaterialIcons name="account-balance-wallet" size={17} color={Colors.goldBright} />
+                      <Text style={styles.cardHeaderTitle}>Initial Capital & Estimate</Text>
+                    </View>
+                    {isAdmin && (
+                      <View style={styles.previewRow}>
+                        <Text style={styles.previewKey}>Total Direct Capital</Text>
+                        <Text style={styles.previewVal}>{formatGHS(costBasis)}</Text>
+                      </View>
+                    )}
+                    <View style={styles.previewRow}>
+                      <Text style={styles.previewKey}>Estimated Weight</Text>
+                      <Text style={styles.previewVal}>{formatNum(s.total_grams, 4)} g</Text>
+                    </View>
+                    {s.total_volume !== undefined && Number(s.total_volume) > 0 && (
+                      <View style={styles.previewRow}>
+                        <Text style={styles.previewKey}>Estimated Volume</Text>
+                        <Text style={styles.previewVal}>{formatNum(s.total_volume, 4)}</Text>
+                      </View>
+                    )}
+                    {s.estimated_local_price !== undefined && Number(s.estimated_local_price) > 0 && (
+                      <View style={styles.previewRow}>
+                        <Text style={styles.previewKey}>Estimated Price</Text>
+                        <Text style={styles.previewVal}>{formatGHS(s.estimated_local_price)}</Text>
+                      </View>
+                    )}
+                    <View style={styles.detailSubTotalRow}>
+                      <Text style={styles.detailSubTotalLabel}>Estimated Return</Text>
+                      <Text style={styles.detailSubTotalVal} numberOfLines={1} adjustsFontSizeToFit>
+                        {formatGHS(estCash)}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.detailSectionCard}>
+                    <View style={styles.cardHeaderRow}>
+                      <MaterialIcons name="storefront" size={17} color={Colors.success} />
+                      <Text style={styles.cardHeaderTitle}>Market Final Actuals</Text>
+                    </View>
+                    <View style={styles.previewRow}>
+                      <Text style={styles.previewKey}>Final Weight</Text>
+                      <Text style={styles.previewVal}>{formatNum(s.actual_grams_market || s.total_grams, 4)} g</Text>
+                    </View>
+                    <View style={styles.previewRow}>
+                      <Text style={styles.previewKey}>Final Volume</Text>
+                      <Text style={styles.previewVal}>{formatNum(s.actual_volume_market || s.total_volume || 0, 4)}</Text>
+                    </View>
+                    <View style={styles.previewRow}>
+                      <Text style={styles.previewKey}>Market Price</Text>
+                      <Text style={styles.previewVal}>{formatGHS(s.actual_local_price || s.estimated_local_price || 0)}</Text>
+                    </View>
+                    <View style={styles.detailSubTotalRow}>
+                      <Text style={styles.detailSubTotalLabel}>Actual Brought In</Text>
+                      <Text
+                        style={[styles.detailSubTotalVal, { color: Colors.success }]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                      >
+                        {formatGHS(actualCash)}
+                      </Text>
+                    </View>
+                  </View>
+                </>
+              )}
+
+              {/* True Net Profit / Loss Highlight (Admin Only) */}
+              {hasProfit && (
+                <View
+                  style={[
+                    styles.profitBanner,
+                    {
+                      backgroundColor: isProfit ? Colors.successSoft : Colors.dangerSoft,
+                      borderColor: isProfit ? '#A7F3D0' : '#FECACA',
+                    },
+                  ]}
+                >
+                  <Text style={[styles.profitBannerLabel, { color: isProfit ? Colors.success : Colors.danger }]}>
+                    {isProfit ? 'True Net Profit' : 'Net Loss'}
+                  </Text>
                   <Text
-                    style={[
-                      styles.previewVal,
-                      { color: Number(detailSale.net_profit_ghs) >= 0 ? Colors.success : Colors.danger },
-                    ]}
+                    style={[styles.profitBannerVal, { color: isProfit ? Colors.success : Colors.danger }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
                   >
-                    {formatGHS(detailSale.net_profit_ghs)}
+                    {netDiff > 0 ? '+' : netDiff < 0 ? '−' : ''}
+                    {formatGHS(Math.abs(netDiff))}
                   </Text>
                 </View>
               )}
-              {detailSale.notes ? (
-                <View style={styles.previewRow}>
-                  <Text style={styles.previewKey}>Notes</Text>
-                  <Text style={styles.previewVal}>{detailSale.notes}</Text>
+
+              {/* Notes */}
+              {s.notes ? (
+                <View style={styles.detailSectionCard}>
+                  <Text style={styles.detailSectionLabel}>Notes</Text>
+                  <Text style={styles.detailNotesText}>{s.notes}</Text>
                 </View>
               ) : null}
-            </View>
-            {detailSale.status === 'pending' && (
+
+              {s.status === 'pending' && (
+                <AppButton
+                  title="Reverse Pending Sale"
+                  icon="undo"
+                  variant="danger"
+                  onPress={() => handleReverseSale(s)}
+                />
+              )}
+
               <AppButton
-                title="Reverse Pending Sale"
-                icon="undo"
-                variant="danger"
-                onPress={() => handleReverseSale(detailSale)}
+                title="Close Details"
+                variant="ghost"
+                onPress={() => {
+                  setDetailSale(null);
+                  setSaleDetails(null);
+                }}
               />
-            )}
-          </View>
-        )}
+            </View>
+          );
+        })()}
       </SheetModal>
     </ScrollView>
   );
@@ -693,5 +968,168 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.displaySemi,
     fontSize: 14.5,
     fontVariant: ['tabular-nums'],
+  },
+  detailHeaderCard: {
+    backgroundColor: Colors.bgMain,
+    borderRadius: Radii.lg,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+  },
+  detailHeaderTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  detailRef: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 18,
+    color: Colors.textMain,
+  },
+  detailDate: {
+    fontFamily: Fonts.medium,
+    fontSize: 12.5,
+    color: Colors.textMuted,
+    marginTop: 3,
+  },
+  detailHandler: {
+    fontFamily: Fonts.regular,
+    fontSize: 12,
+    color: Colors.textLight,
+    marginTop: 2,
+  },
+  detailSectionCard: {
+    backgroundColor: Colors.bgMain,
+    borderRadius: Radii.lg,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    gap: 6,
+  },
+  detailSectionLabel: {
+    fontFamily: Fonts.semi,
+    fontSize: 12.5,
+    color: Colors.textMuted,
+    marginBottom: 6,
+  },
+  originGrid: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  originTile: {
+    flex: 1,
+    backgroundColor: Colors.white,
+    borderRadius: Radii.md,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+  },
+  originTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  originTitle: {
+    fontFamily: Fonts.semi,
+    fontSize: 12,
+  },
+  originGrams: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 18,
+    color: Colors.textMain,
+    marginTop: 6,
+    fontVariant: ['tabular-nums'],
+  },
+  originCount: {
+    fontFamily: Fonts.regular,
+    fontSize: 11.5,
+    color: Colors.textMuted,
+    marginTop: 2,
+  },
+  mergedSectionCard: {
+    backgroundColor: Colors.purpleSoft,
+    borderRadius: Radii.lg,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
+  },
+  mergedRow: {
+    backgroundColor: Colors.white,
+    borderRadius: Radii.md,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  mergedTitle: {
+    fontFamily: Fonts.semi,
+    fontSize: 13.5,
+    color: Colors.textMain,
+  },
+  mergedSub: {
+    fontFamily: Fonts.regular,
+    fontSize: 12,
+    color: Colors.textMuted,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  mergedEst: {
+    fontFamily: Fonts.displaySemi,
+    fontSize: 13.5,
+    color: Colors.textMain,
+    fontVariant: ['tabular-nums'],
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    marginBottom: 6,
+  },
+  cardHeaderTitle: {
+    fontFamily: Fonts.displaySemi,
+    fontSize: 15.5,
+    color: Colors.textMain,
+  },
+  detailSubTotalRow: {
+    marginTop: 8,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
+  detailSubTotalLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: 12,
+    color: Colors.textMuted,
+  },
+  detailSubTotalVal: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 22,
+    color: Colors.textMain,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  profitBanner: {
+    borderRadius: Radii.lg,
+    padding: 18,
+    borderWidth: 1.5,
+    gap: 4,
+  },
+  profitBannerLabel: {
+    fontFamily: Fonts.semi,
+    fontSize: 13,
+  },
+  profitBannerVal: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 28,
+    letterSpacing: -0.6,
+    fontVariant: ['tabular-nums'],
+  },
+  detailNotesText: {
+    fontFamily: Fonts.regular,
+    fontSize: 13.5,
+    color: Colors.textSecondary,
+    lineHeight: 20,
   },
 });

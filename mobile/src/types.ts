@@ -165,6 +165,7 @@ export interface AuditLogItem {
 export interface MarketSaleItem {
   id: number;
   sale_uid?: string;
+  transaction_ref?: string | null;
   gold_type: string;
   total_grams: number | string;
   total_blades?: number | string;
