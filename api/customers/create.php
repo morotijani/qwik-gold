@@ -4,6 +4,7 @@
 require_once '../../config/headers.php';
 require_once '../../config/database.php';
 require_once '../helpers/logger.php';
+require_once '../helpers/idempotency.php';
 
 
 // Secure the endpoint by requiring the Auth Gatekeeper
@@ -21,6 +22,8 @@ $data = json_decode($jsonInput, true);
 if (!$data) {
     sendResponse('error', 'Invalid JSON payload', [], 400);
 }
+
+$idemKey = idempotency_check($pdo, $data);
 
 // Validate base required fields
 if (!isset($data['name']) || !isset($data['type'])) {
@@ -61,7 +64,7 @@ try {
 
     
     log_activity($pdo, $current_user_id ?? null, 'CREATE_CUSTOMER', 'customers', $customerId, null, ['name' => $name, 'type' => $type, 'entity' => $entityType, 'customer_uid' => $customerUid]);
-    sendResponse('success', 'Customer registered successfully', [
+    $respData = [
         'customer_id' => (int)$customerId,
         'customer_uid' => $customerUid,
         'name' => $name,
@@ -71,7 +74,9 @@ try {
         'phone' => $phone,
         'email' => $email,
         'address' => $address
-    ], 201);
+    ];
+    idempotency_save($pdo, $idemKey, '/customers/create.php', $current_user_id ?? null, 'Customer registered successfully', $respData, 201);
+    sendResponse('success', 'Customer registered successfully', $respData, 201);
 
 } catch (\PDOException $e) {
     error_log("System Error: " . $e->getMessage());

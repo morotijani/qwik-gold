@@ -5,6 +5,7 @@ require_once '../../config/headers.php';
 require_once '../../config/database.php';
 require_once '../middleware/auth.php';
 require_once '../helpers/logger.php';
+require_once '../helpers/idempotency.php';
 require_once '../helpers/settings.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -17,6 +18,8 @@ $data = json_decode($jsonInput, true);
 if (!$data) {
     sendResponse('error', 'Invalid JSON input', [], 400);
 }
+
+$idemKey = idempotency_check($pdo, $data);
 
 // Support both naming schemes: balls_grams / balls_grams_used, refined_grams / refined_grams_produced
 $ballsGrams = isset($data['balls_grams']) ? (float)$data['balls_grams'] : (isset($data['balls_grams_used']) ? (float)$data['balls_grams_used'] : 0.0);
@@ -159,15 +162,18 @@ try {
             ]
         );
 
-        $pdo->commit();
-
-        sendResponse('success', 'Customer Gold Balls successfully converted to Refined Gold', [
+        $respData = [
             'vault_id' => $newVaultId,
             'customer_id' => $customerId,
             'balls_used' => $ballsGrams,
             'refined_produced' => $refinedGrams,
             'volume' => $refinedVolume
-        ], 200);
+        ];
+        idempotency_save($pdo, $idemKey, '/vault/convert_balls.php', $current_user_id ?? null, 'Customer Gold Balls successfully converted to Refined Gold', $respData, 200);
+
+        $pdo->commit();
+
+        sendResponse('success', 'Customer Gold Balls successfully converted to Refined Gold', $respData, 200);
     }
 
     // =========================================================================
@@ -272,12 +278,15 @@ try {
         ['new_refined_grams' => $refinedGrams, 'new_refined_volume' => $refinedVolume]
     );
 
-    $pdo->commit();
-
-    sendResponse('success', 'Gold Balls successfully converted to Refined Gold', [
+    $respData = [
         'sale_id' => $marketSaleId,
         'estimated_cash' => $estimatedCash
-    ], 200);
+    ];
+    idempotency_save($pdo, $idemKey, '/vault/convert_balls.php', $current_user_id ?? null, 'Gold Balls successfully converted to Refined Gold', $respData, 200);
+
+    $pdo->commit();
+
+    sendResponse('success', 'Gold Balls successfully converted to Refined Gold', $respData, 200);
 
 } catch (\Exception $e) {
     if ($pdo->inTransaction()) {

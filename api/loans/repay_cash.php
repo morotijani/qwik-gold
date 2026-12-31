@@ -6,6 +6,7 @@ require_once '../../config/database.php';
 require_once '../middleware/auth.php';
 requireRole('admin', 'staff');
 require_once '../helpers/logger.php';
+require_once '../helpers/idempotency.php';
 
 
 // Only allow POST requests
@@ -20,6 +21,8 @@ $data = json_decode($jsonInput, true);
 if (!$data) {
     sendResponse('error', 'Invalid JSON payload', [], 400);
 }
+
+$idemKey = idempotency_check($pdo, $data);
 
 // Validate base required fields
 if (!isset($data['loan_id']) || !isset($data['amount_paid_ghs'])) {
@@ -105,17 +108,19 @@ try {
 
     
     log_activity($pdo, $current_user_id ?? null, 'REPAY_LOAN_CASH', 'loans', $loanId, ['old_principal' => $currentPrincipal], ['new_principal' => $newPrincipal, 'status' => $newStatus]);
-    // 3. Commit Transaction
-    $pdo->commit();
-
-    sendResponse('success', 'Cash repayment processed successfully', [
+    $respData = [
         'loan_id' => $loanId,
         'payment_applied_ghs' => $actualPayment,
         'new_principal_balance' => $newPrincipal,
         'loan_status' => $newStatus,
         'capital_injected_ghs' => $actualPayment,
         'new_capital_balance' => $newBalance
-    ], 200);
+    ];
+    idempotency_save($pdo, $idemKey, '/loans/repay_cash.php', $current_user_id ?? null, 'Cash repayment processed successfully', $respData, 200);
+    // 3. Commit Transaction
+    $pdo->commit();
+
+    sendResponse('success', 'Cash repayment processed successfully', $respData, 200);
 
 } catch (\Exception $e) {
     // Roll back the entire transaction if any step fails

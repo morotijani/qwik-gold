@@ -4,6 +4,7 @@ import Constants from 'expo-constants';
 import {
   clearAllCache,
   enqueueOfflineMutation,
+  generateClientTxId,
   isQueueableEndpoint,
   OfflineQueueItem,
   readCache,
@@ -201,19 +202,31 @@ class ApiClient {
   }
 
   /**
-   * Offline-capable POST: sends live when online; if unreachable and endpoint
-   * is a queueable business record, stores locally in FIFO queue and patches local cache.
+   * Offline-capable POST: attaches a unique client_tx_id before the first live attempt
+   * so flaky-network retries are 100% duplicate-proof on the PHP server.
    */
   public async post<T = any>(endpoint: string, body?: Record<string, any>, timeoutMs = 12000): Promise<T> {
+    const queueable = isQueueableEndpoint(endpoint);
+    const payload =
+      queueable
+        ? {
+            ...(body || {}),
+            client_tx_id:
+              typeof body?.client_tx_id === 'string' && body.client_tx_id.trim()
+                ? body.client_tx_id.trim()
+                : generateClientTxId(),
+          }
+        : body;
+
     try {
-      return await this.postDirect<T>(endpoint, body, timeoutMs);
+      return await this.postDirect<T>(endpoint, payload, timeoutMs);
     } catch (err: any) {
       if (err instanceof NetworkOfflineError) {
         this.onNetworkStatus?.(false);
-        if (isQueueableEndpoint(endpoint)) {
+        if (queueable) {
           const { item, syntheticResponse } = await enqueueOfflineMutation<T>(
             endpoint,
-            body || {},
+            payload || {},
             this.currentUserName
           );
           this.onOfflineQueued?.(item);

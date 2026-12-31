@@ -6,6 +6,7 @@ require_once '../../config/database.php';
 require_once '../middleware/auth.php';
 requireRole('admin', 'staff');
 require_once '../helpers/logger.php';
+require_once '../helpers/idempotency.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     sendResponse('error', 'Method not allowed', [], 405);
@@ -17,6 +18,8 @@ $data = json_decode($jsonInput, true);
 if (!$data) {
     sendResponse('error', 'Invalid JSON payload', [], 400);
 }
+
+$idemKey = idempotency_check($pdo, $data);
 
 $requiredFields = ['loan_id', 'customer_id', 'gold_type', 'grams_to_use', 'agreed_value_ghs'];
 foreach ($requiredFields as $field) {
@@ -136,14 +139,16 @@ try {
     $ledgerStmt->execute([$deductionAmount, $newBalance, $purchaseId]);
     
     log_activity($pdo, $current_user_id ?? null, 'CONVERT_COLLATERAL_TO_STANDARD', 'loans', $loanId, ['type' => 'collateral'], ['type' => 'standard', 'payout' => $goldValueGhs]);
-    
-    $pdo->commit();
-
-    sendResponse('success', 'Collateral successfully purchased and loan converted to standard', [
+    $respData = [
         'loan_id' => $loanId,
         'gold_used_grams' => $weightGrams,
         'payout_amount_ghs' => $goldValueGhs
-    ], 200);
+    ];
+    idempotency_save($pdo, $idemKey, '/loans/sell_collateral_keep_loan.php', $current_user_id ?? null, 'Collateral successfully purchased and loan converted to standard', $respData, 200);
+    
+    $pdo->commit();
+
+    sendResponse('success', 'Collateral successfully purchased and loan converted to standard', $respData, 200);
 
 } catch (\Exception $e) {
     if ($pdo->inTransaction()) {

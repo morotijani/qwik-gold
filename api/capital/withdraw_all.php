@@ -5,6 +5,7 @@ require_once '../../config/headers.php';
 require_once '../../config/database.php';
 require_once '../middleware/auth.php';
 require_once '../helpers/logger.php';
+require_once '../helpers/idempotency.php';
 
 // Only administrators can withdraw capital
 requireRole('admin');
@@ -20,6 +21,8 @@ $data = json_decode($jsonInput, true);
 if (!is_array($data)) {
     $data = [];
 }
+
+$idemKey = idempotency_check($pdo, $data);
 
 try {
     $pdo->beginTransaction();
@@ -94,14 +97,17 @@ try {
         'mode' => $mode
     ]);
 
-    $pdo->commit();
-
-    sendResponse('success', $successMessage, [
+    $respData = [
         'withdrawn_amount' => $amountToWithdraw,
         'new_capital_balance' => $newBalance,
         'description' => $description,
         'mode' => $mode
-    ], 200);
+    ];
+    idempotency_save($pdo, $idemKey, '/capital/withdraw_all.php', $current_user_id ?? null, $successMessage, $respData, 200);
+
+    $pdo->commit();
+
+    sendResponse('success', $successMessage, $respData, 200);
 
 } catch (\Exception $e) {
     if ($pdo->inTransaction()) {

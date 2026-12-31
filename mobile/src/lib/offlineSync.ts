@@ -68,6 +68,11 @@ export function isQueueableEndpoint(endpoint: string): boolean {
   return QUEUEABLE_ENDPOINTS.has(clean);
 }
 
+export function generateClientTxId(): string {
+  const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
+  return `TX-${Date.now()}-${rand}`;
+}
+
 // ─── Local GET Cache ──────────────────────────────────────────────────────────
 
 function cacheKey(endpoint: string): string {
@@ -375,13 +380,18 @@ export async function enqueueOfflineMutation<T = any>(
   const shortRand = Math.random().toString(36).slice(2, 6).toUpperCase();
   const id = `OFF-${Date.now()}-${shortRand}`;
   const meta = describeOfflineMutation(clean, payload);
+  const clientTxId =
+    typeof payload.client_tx_id === 'string' && payload.client_tx_id.trim()
+      ? payload.client_tx_id.trim()
+      : generateClientTxId();
+  const safePayload = { ...payload, client_tx_id: clientTxId };
 
   const tempId = clean === '/customers/create.php' ? -Date.now() : undefined;
 
   const item: OfflineQueueItem = {
     id,
     endpoint: clean,
-    payload: { ...payload },
+    payload: safePayload,
     label: meta.label,
     subtitle: meta.subtitle,
     category: meta.category,

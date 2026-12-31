@@ -6,6 +6,7 @@ require_once '../../config/database.php';
 require_once '../middleware/auth.php';
 requireRole('admin', 'staff');
 require_once '../helpers/logger.php';
+require_once '../helpers/idempotency.php';
 require_once '../helpers/settings.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -18,6 +19,8 @@ $data = json_decode($jsonInput, true);
 if (!isset($data['gold_type']) || !isset($data['estimated_local_price'])) {
     sendResponse('error', 'Missing required fields', [], 400);
 }
+
+$idemKey = idempotency_check($pdo, $data);
 
 $goldType = $data['gold_type']; // 'refined' or 'balls'
 $estimatedPrice = (float)$data['estimated_local_price'];
@@ -133,12 +136,15 @@ try {
 
     log_activity($pdo, $current_user_id ?? null, 'INITIATE_SALE', 'market_sales', $marketSaleId, null, ['gold_type' => $goldType, 'estimated_cash' => $estimatedCash]);
 
-    $pdo->commit();
-
-    sendResponse('success', 'Market sale initiated successfully', [
+    $respData = [
         'sale_id' => $marketSaleId,
         'estimated_cash' => $estimatedCash
-    ], 200);
+    ];
+    idempotency_save($pdo, $idemKey, '/sales/initiate_sale.php', $current_user_id ?? null, 'Market sale initiated successfully', $respData, 200);
+
+    $pdo->commit();
+
+    sendResponse('success', 'Market sale initiated successfully', $respData, 200);
 
 } catch (\Exception $e) {
     if ($pdo->inTransaction()) {

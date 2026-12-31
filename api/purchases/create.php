@@ -4,6 +4,7 @@
 require_once '../../config/headers.php';
 require_once '../../config/database.php';
 require_once '../helpers/logger.php';
+require_once '../helpers/idempotency.php';
 require_once '../middleware/auth.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -15,6 +16,8 @@ $input = json_decode(file_get_contents('php://input'), true);
 if (!$input) {
     sendResponse('error', 'Invalid JSON payload', [], 400);
 }
+
+$idemKey = idempotency_check($pdo, $input);
 
 $goldType = $input['gold_type'] ?? null;
 $weightGrams = isset($input['weight_grams']) ? (float)$input['weight_grams'] : 0.0;
@@ -96,14 +99,17 @@ try {
         'notes' => $notes
     ]);
 
-    $pdo->commit();
-
-    sendResponse('success', 'Walk-in purchase successfully completed', [
+    $respData = [
         'transaction_id' => $txnRef,
         'grams_added' => $weightGrams,
         'capital_deducted' => abs($deductionAmount),
         'handled_by' => $current_user_name ?? 'Unknown Handler'
-    ], 201);
+    ];
+    idempotency_save($pdo, $idemKey, '/purchases/create.php', $current_user_id ?? null, 'Walk-in purchase successfully completed', $respData, 201);
+
+    $pdo->commit();
+
+    sendResponse('success', 'Walk-in purchase successfully completed', $respData, 201);
 
 } catch (Exception $e) {
     if ($pdo->inTransaction()) {

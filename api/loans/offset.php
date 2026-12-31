@@ -6,6 +6,7 @@ require_once '../../config/database.php';
 require_once '../middleware/auth.php';
 requireRole('admin', 'staff');
 require_once '../helpers/logger.php';
+require_once '../helpers/idempotency.php';
 
 
 // Only allow POST requests
@@ -20,6 +21,8 @@ $data = json_decode($jsonInput, true);
 if (!$data) {
     sendResponse('error', 'Invalid JSON payload', [], 400);
 }
+
+$idemKey = idempotency_check($pdo, $data);
 
 // Validate inputs
 $requiredFields = ['loan_id', 'customer_id', 'gold_type', 'weight_grams', 'gold_value_ghs'];
@@ -150,17 +153,19 @@ try {
 
     
     log_activity($pdo, $current_user_id ?? null, 'OFFSET_LOAN_GOLD', 'loans', $loanId, ['old_principal' => $principalAmount], ['new_principal' => $newPrincipal]);
-    // Commit Transaction
-    $pdo->commit();
-
-    sendResponse('success', $message, [
+    $respData = [
         'loan_id' => $loanId,
         'new_loan_status' => $newStatus,
         'gold_purchased_grams' => $weightGrams,
         'gold_value_ghs' => $goldValueGhs,
         'change_due_to_customer_ghs' => $changeDue,
         'vault_status' => 'Gold added to company vault'
-    ], 200);
+    ];
+    idempotency_save($pdo, $idemKey, '/loans/offset.php', $current_user_id ?? null, $message, $respData, 200);
+    // Commit Transaction
+    $pdo->commit();
+
+    sendResponse('success', $message, $respData, 200);
 
 } catch (\Exception $e) {
     if ($pdo->inTransaction()) {

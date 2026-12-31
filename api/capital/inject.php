@@ -5,6 +5,7 @@ require_once '../../config/headers.php';
 require_once '../../config/database.php';
 require_once '../middleware/auth.php';
 require_once '../helpers/logger.php';
+require_once '../helpers/idempotency.php';
 
 // Only administrators can inject capital
 requireRole('admin');
@@ -21,6 +22,8 @@ $data = json_decode($jsonInput, true);
 if (!$data) {
     sendResponse('error', 'Invalid JSON payload', [], 400);
 }
+
+$idemKey = idempotency_check($pdo, $data);
 
 // Validate base required fields
 if (!isset($data['source_description']) || !isset($data['amount_ghs'])) {
@@ -56,14 +59,16 @@ try {
 
     
     log_activity($pdo, $current_user_id ?? null, 'INJECT_CAPITAL', 'capital_ledger', 1, null, ['amount' => $amountGhs, 'source' => $sourceDescription]);
-    // 4. Commit Transaction
-    $pdo->commit();
-
-    sendResponse('success', 'External capital injected successfully', [
+    $respData = [
         'source_description' => $sourceDescription,
         'capital_injected_ghs' => $amountGhs,
         'new_capital_balance' => $newBalance
-    ], 201);
+    ];
+    idempotency_save($pdo, $idemKey, '/capital/inject.php', $current_user_id ?? null, 'External capital injected successfully', $respData, 201);
+    // 4. Commit Transaction
+    $pdo->commit();
+
+    sendResponse('success', 'External capital injected successfully', $respData, 201);
 
 } catch (\Exception $e) {
     // Roll back if any error occurs

@@ -5,6 +5,7 @@ require_once '../../config/headers.php';
 require_once '../../config/database.php';
 require_once '../middleware/auth.php';
 require_once '../helpers/logger.php';
+require_once '../helpers/idempotency.php';
 
 
 // Only allow POST requests
@@ -19,6 +20,8 @@ $data = json_decode($jsonInput, true);
 if (!$data) {
     sendResponse('error', 'Invalid JSON payload', [], 400);
 }
+
+$idemKey = idempotency_check($pdo, $data);
 
 // Validate base required fields
 if (!isset($data['customer_id']) || !isset($data['gold_type']) || !isset($data['total_grams_sold']) || !isset($data['total_payout_ghs'])) {
@@ -139,15 +142,17 @@ try {
 
     
     log_activity($pdo, $current_user_id ?? null, 'LIQUIDATE_KEEPER', 'gold_purchases', $purchaseId, null, ['grams_liquidated' => $totalGramsSold, 'payout' => $totalPayoutGhs]);
-    // 4. Commit Transaction if everything succeeds
-    $pdo->commit();
-
-    sendResponse('success', 'Keeper gold successfully liquidated', [
+    $respData = [
         'transaction_id' => 'TXN-' . $purchaseId,
         'grams_liquidated' => $totalGramsSold,
         'amount_deducted_ghs' => abs($deductionAmount),
         'vault_status' => 'Updated to company_owned'
-    ], 200);
+    ];
+    idempotency_save($pdo, $idemKey, '/keepers/liquidate.php', $current_user_id ?? null, 'Keeper gold successfully liquidated', $respData, 200);
+    // 4. Commit Transaction if everything succeeds
+    $pdo->commit();
+
+    sendResponse('success', 'Keeper gold successfully liquidated', $respData, 200);
 
 } catch (\Exception $e) {
     // 5. Roll back the entire transaction if any step fails

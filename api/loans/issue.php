@@ -5,6 +5,7 @@ require_once '../../config/headers.php';
 require_once '../../config/database.php';
 require_once '../middleware/auth.php';
 require_once '../helpers/logger.php';
+require_once '../helpers/idempotency.php';
 
 // Salespersons do not have access to loans
 requireRole('admin', 'staff');
@@ -21,6 +22,8 @@ $data = json_decode($jsonInput, true);
 if (!$data) {
     sendResponse('error', 'Invalid JSON payload', [], 400);
 }
+
+$idemKey = idempotency_check($pdo, $data);
 
 // Validate base required fields
 if (!isset($data['customer_id']) || !isset($data['principal_amount'])) {
@@ -107,16 +110,19 @@ try {
         'collateral_grams' => $weightGrams
     ]);
     
-    // 3. Commit Transaction if successful
-    $pdo->commit();
-
-    sendResponse('success', 'Loan successfully issued', [
+    $respData = [
         'loan_id' => $loanId,
         'customer_id' => $customerId,
         'principal_amount_ghs' => $principalAmount,
         'capital_deducted' => abs($deductionAmount),
         'collateral_recorded' => $hasCollateral
-    ], 201);
+    ];
+    idempotency_save($pdo, $idemKey, '/loans/issue.php', $current_user_id ?? null, 'Loan successfully issued', $respData, 201);
+
+    // 3. Commit Transaction if successful
+    $pdo->commit();
+
+    sendResponse('success', 'Loan successfully issued', $respData, 201);
 
 } catch (\Exception $e) {
     // Roll back the entire transaction if any step fails

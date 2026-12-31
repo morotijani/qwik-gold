@@ -5,6 +5,7 @@ require_once '../../config/headers.php';
 require_once '../../config/database.php';
 require_once '../middleware/auth.php';
 require_once '../helpers/logger.php';
+require_once '../helpers/idempotency.php';
 
 
 // Only allow POST requests
@@ -19,6 +20,8 @@ $data = json_decode($jsonInput, true);
 if (!$data) {
     sendResponse('error', 'Invalid JSON payload', [], 400);
 }
+
+$idemKey = idempotency_check($pdo, $data);
 
 // Validate base required fields
 if (!isset($data['description']) || !isset($data['amount_ghs'])) {
@@ -63,15 +66,17 @@ try {
 
     
     log_activity($pdo, $current_user_id ?? null, 'CREATE_EXPENSE', 'expenses', $expenseId, null, ['amount' => $amountGhs, 'description' => $description]);
-    // 3. Commit Transaction
-    $pdo->commit();
-
-    sendResponse('success', 'Expense recorded successfully', [
+    $respData = [
         'expense_id' => (int)$expenseId,
         'description' => $description,
         'amount_deducted_ghs' => abs($deductionAmount),
         'capital_status' => 'Ledger updated'
-    ], 201); // 201 Created
+    ];
+    idempotency_save($pdo, $idemKey, '/expenses/create.php', $current_user_id ?? null, 'Expense recorded successfully', $respData, 201);
+    // 3. Commit Transaction
+    $pdo->commit();
+
+    sendResponse('success', 'Expense recorded successfully', $respData, 201); // 201 Created
 
 } catch (\Exception $e) {
     // Roll back the entire transaction if any step fails

@@ -165,6 +165,21 @@ export default function MoreScreen() {
   };
 
   const confirmLogout = () => {
+    if (totalQueued > 0) {
+      Alert.alert(
+        'Unsynced Offline Records',
+        `You have ${totalQueued} offline ${
+          totalQueued === 1 ? 'record' : 'records'
+        } that ${totalQueued === 1 ? 'has' : 'have'} not uploaded to the online server yet. Please sync first so nothing is delayed.`,
+        [
+          { text: 'Open Sync Center', onPress: () => router.push('/sync') },
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Log Out Anyway', style: 'destructive', onPress: () => logout() },
+        ]
+      );
+      return;
+    }
+
     Alert.alert('Log Out', 'Are you sure you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Log Out', style: 'destructive', onPress: () => logout() },

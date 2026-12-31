@@ -5,6 +5,7 @@ require_once '../../config/headers.php';
 require_once '../../config/database.php';
 require_once '../middleware/auth.php';
 require_once '../helpers/logger.php';
+require_once '../helpers/idempotency.php';
 
 // Only allow POST requests
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -18,6 +19,8 @@ $data = json_decode($jsonInput, true);
 if (!$data) {
     sendResponse('error', 'Invalid JSON payload', [], 400);
 }
+
+$idemKey = idempotency_check($pdo, $data);
 
 // Validate base required fields
 if (!isset($data['customer_id']) || !isset($data['gold_type']) || !isset($data['weight_grams'])) {
@@ -75,6 +78,7 @@ try {
             'total_blades' => $totalBlades
         ];
         log_activity($pdo, $current_user_id ?? null, 'DEPOSIT_KEEPER', 'gold_vault', $insertedId, null, $logPayload);
+        idempotency_save($pdo, $idemKey, '/keepers/deposit.php', $current_user_id ?? null, 'Gold deposited successfully into the vault.', $responseData, 201);
         
         // Return JSON success response using the standard helper function
         sendResponse('success', 'Gold deposited successfully into the vault.', $responseData, 201);
