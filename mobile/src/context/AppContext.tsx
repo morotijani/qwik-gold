@@ -167,6 +167,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         '/ledger/sold_gold.php?limit=25'
       );
     }
+    if (activeUser.role === 'admin') {
+      endpoints.push('/logs/view.php?limit=120');
+    }
 
     let okCount = 0;
     await Promise.all(
@@ -301,6 +304,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     await api.setToken(null);
+    api.setCurrentUserName(null);
     await AsyncStorage.removeItem(STORAGE_KEYS.USER);
     await clearAllCache();
     setUser(null);
@@ -363,7 +367,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
         if (api.token && savedUser) {
           try {
-            setUser(JSON.parse(savedUser));
+            const parsedUser = JSON.parse(savedUser);
+            setUser(parsedUser);
+            api.setCurrentUserName(parsedUser?.name || null);
           } catch {}
         }
       } finally {
@@ -413,6 +419,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         password,
       });
       await api.setToken(data.token);
+      api.setCurrentUserName(data.user?.name || null);
       await AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(data.user));
       userRef.current = data.user;
       setUser(data.user);

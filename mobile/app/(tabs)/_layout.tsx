@@ -7,9 +7,10 @@ import { useApp } from '../../src/context/AppContext';
 import { Colors, Fonts } from '../../src/theme';
 
 export default function TabsLayout() {
-  const { user, hasSeenOnboarding, isSalesperson, settings } = useApp();
+  const { user, hasSeenOnboarding, isSalesperson, settings, isOffline, isSyncing, pendingCount, failedCount } = useApp();
   const insets = useSafeAreaInsets();
   const bottomPad = Math.max(insets.bottom, 10);
+  const bannerVisible = isOffline || isSyncing || pendingCount > 0 || failedCount > 0;
 
   if (!user) {
     return <Redirect href={hasSeenOnboarding ? '/welcome' : '/onboarding'} />;
@@ -36,6 +37,7 @@ export default function TabsLayout() {
         headerStyle: {
           backgroundColor: Colors.bgMain,
         },
+        headerStatusBarHeight: bannerVisible ? 0 : undefined,
         headerTintColor: Colors.textMain,
         headerTitleStyle: {
           fontFamily: Fonts.displayBold,

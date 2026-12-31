@@ -308,13 +308,67 @@ async function prependCachedLedgerTx(type: string, amountGhs: number, descriptio
   }
 }
 
+async function prependCachedAuditLog(
+  endpoint: string,
+  payload: Record<string, any>,
+  nowIso: string,
+  staffName?: string | null
+): Promise<void> {
+  const clean = normalizeEndpoint(endpoint).split('?')[0];
+  const map: Record<string, { action: string; table: string; recordId?: number }> = {
+    '/purchases/create.php': { action: 'WALK_IN_PURCHASE', table: 'gold_purchases' },
+    '/purchases/delete.php': { action: 'DELETE_PURCHASE', table: 'gold_purchases', recordId: Number(payload.id) || 0 },
+    '/customers/create.php': { action: 'CREATE_CUSTOMER', table: 'customers' },
+    '/customers/update.php': { action: 'UPDATE_CUSTOMER', table: 'customers', recordId: Number(payload.id) || 0 },
+    '/customers/make_keeper.php': { action: 'PROMOTE_KEEPER', table: 'customers', recordId: Number(payload.customer_id) || 0 },
+    '/expenses/create.php': { action: 'CREATE_EXPENSE', table: 'expenses' },
+    '/expenses/delete.php': { action: 'VOID_EXPENSE', table: 'expenses', recordId: Number(payload.expense_id) || 0 },
+    '/loans/issue.php': { action: 'ISSUE_LOAN', table: 'loans' },
+    '/loans/repay_cash.php': { action: 'REPAY_LOAN_CASH', table: 'loans', recordId: Number(payload.loan_id) || 0 },
+    '/loans/offset.php': { action: 'OFFSET_LOAN_GOLD', table: 'loans', recordId: Number(payload.loan_id) || 0 },
+    '/loans/offset_collateral.php': { action: 'OFFSET_COLLATERAL', table: 'loans', recordId: Number(payload.loan_id) || 0 },
+    '/loans/sell_collateral_keep_loan.php': { action: 'CONVERT_COLLATERAL_TO_STANDARD', table: 'loans', recordId: Number(payload.loan_id) || 0 },
+    '/keepers/deposit.php': { action: 'DEPOSIT_KEEPER', table: 'gold_vault', recordId: Number(payload.customer_id) || 0 },
+    '/keepers/liquidate.php': { action: 'LIQUIDATE_KEEPER', table: 'gold_purchases', recordId: Number(payload.customer_id) || 0 },
+    '/capital/inject.php': { action: 'INJECT_CAPITAL', table: 'capital_ledger' },
+    '/capital/withdraw_all.php': { action: 'WITHDRAW_CAPITAL', table: 'capital_ledger' },
+    '/vault/convert_balls.php': { action: 'CONVERT_BALLS', table: 'gold_vault' },
+    '/vault/move_to_hold.php': { action: 'MOVE_VAULT_TO_HOLD', table: 'gold_vault' },
+    '/vault/return_to_vault.php': { action: 'RETURN_HOLD_TO_VAULT', table: 'gold_vault' },
+    '/sales/initiate_sale.php': { action: 'INITIATE_MARKET_SALE', table: 'market_sales' },
+    '/sales/reverse_sale.php': { action: 'REVERSE_SALE', table: 'market_sales', recordId: Number(payload.sale_id) || 0 },
+  };
+  const meta = map[clean] || { action: 'OFFLINE_ACTION', table: 'system' };
+
+  const entry = {
+    id: -Date.now(),
+    staff_name: staffName || 'Offline User',
+    action: `${meta.action} (Pending Sync)`,
+    table_affected: meta.table,
+    record_id: meta.recordId ?? 0,
+    old_data: null,
+    new_data: {
+      ...payload,
+      sync_status: 'Pending Sync (Recorded Offline)',
+    },
+    ip_address: 'Offline Device',
+    timestamp: nowIso,
+  };
+
+  const ep = '/logs/view.php?limit=120';
+  const cached = await readCache<{ logs: any[] }>(ep);
+  const existingLogs = cached?.data && Array.isArray(cached.data.logs) ? cached.data.logs : [];
+  await saveCache(ep, { logs: [entry, ...existingLogs] });
+}
+
 /**
  * Enqueues a write mutation locally, updates relevant GET caches optimistically,
  * and returns a realistic synthetic API response so screens stay responsive offline.
  */
 export async function enqueueOfflineMutation<T = any>(
   endpoint: string,
-  payload: Record<string, any> = {}
+  payload: Record<string, any> = {},
+  staffName?: string | null
 ): Promise<{ item: OfflineQueueItem; syntheticResponse: T }> {
   const clean = normalizeEndpoint(endpoint);
   const nowIso = new Date().toISOString();
@@ -341,6 +395,9 @@ export async function enqueueOfflineMutation<T = any>(
   const queue = await loadOfflineQueue();
   queue.push(item);
   await saveOfflineQueue(queue);
+
+  // Record an immediate local audit trail entry so offline actions appear in Audit Trail right away
+  await prependCachedAuditLog(clean, payload, nowIso, staffName);
 
   // Optimistic local cache updates so user immediately sees their offline entries
   let synthetic: any = { _queuedOffline: true, offline_id: id };

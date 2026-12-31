@@ -48,9 +48,14 @@ export class NetworkOfflineError extends Error {
 class ApiClient {
   public baseUrl: string = DEFAULT_API_URL;
   public token: string | null = null;
+  public currentUserName: string | null = null;
   private onUnauthorized: (() => void) | null = null;
   private onNetworkStatus: ((online: boolean) => void) | null = null;
   private onOfflineQueued: ((item: OfflineQueueItem) => void) | null = null;
+
+  public setCurrentUserName(name: string | null) {
+    this.currentUserName = name;
+  }
 
   public setUnauthorizedHandler(cb: () => void) {
     this.onUnauthorized = cb;
@@ -206,7 +211,11 @@ class ApiClient {
       if (err instanceof NetworkOfflineError) {
         this.onNetworkStatus?.(false);
         if (isQueueableEndpoint(endpoint)) {
-          const { item, syntheticResponse } = await enqueueOfflineMutation<T>(endpoint, body || {});
+          const { item, syntheticResponse } = await enqueueOfflineMutation<T>(
+            endpoint,
+            body || {},
+            this.currentUserName
+          );
           this.onOfflineQueued?.(item);
           return syntheticResponse;
         }

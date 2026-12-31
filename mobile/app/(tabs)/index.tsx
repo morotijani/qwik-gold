@@ -190,7 +190,7 @@ export default function DashboardScreen() {
         <View style={styles.balanceTopRow}>
           <View style={styles.balanceBrandRow}>
             <View style={styles.miniCobaltMark}>
-              <Image source={WHITE_EMBLEM} style={{ width: 17, height: 17 }} resizeMode="contain" />
+              <Image source={WHITE_EMBLEM} style={{ width: 21, height: 21 }} resizeMode="contain" />
             </View>
             <Text style={styles.balanceLabel}>Office balance</Text>
           </View>
@@ -455,9 +455,9 @@ const styles = StyleSheet.create({
   },
   balanceBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   miniCobaltMark: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
+    width: 30,
+    height: 30,
+    borderRadius: 10,
     backgroundColor: Colors.cobalt,
     alignItems: 'center',
     justifyContent: 'center',
