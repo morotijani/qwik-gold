@@ -9,10 +9,15 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.qwikgold.mobile"
+      "bundleIdentifier": "com.qwikgold.mobile",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.qwikgold.mobile",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#003087",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -41,6 +46,12 @@
         "expo-local-authentication",
         {
           "faceIDPermission": "Allow Qwik Gold to use Face ID to protect your vault and cash balances."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Qwik Gold to access your photo library to upload your company logo."
         }
       ]
     ],
