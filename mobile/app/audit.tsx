@@ -10,13 +10,75 @@ import { Card, EmptyState, LoadingView, SearchBar, SheetModal } from '../src/com
 import { Colors, Fonts, Radii } from '../src/theme';
 import { AuditLogItem } from '../src/types';
 
-function prettyJson(raw?: string | null): string {
-  if (!raw) return '—';
-  try {
-    return JSON.stringify(JSON.parse(raw), null, 2);
-  } catch {
-    return String(raw);
+function normalizePayload(raw: unknown): unknown {
+  if (raw === null || raw === undefined || raw === '') return null;
+  if (typeof raw === 'string') {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return raw;
+    }
   }
+  return raw;
+}
+
+function formatKeyLabel(key: string): string {
+  return key
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function formatFieldValue(val: unknown): string {
+  if (val === null || val === undefined || val === '') return '—';
+  if (typeof val === 'boolean') return val ? 'Yes' : 'No';
+  if (typeof val === 'object') {
+    try {
+      return JSON.stringify(val, null, 2);
+    } catch {
+      return String(val);
+    }
+  }
+  return String(val);
+}
+
+function PayloadCard({ raw }: { raw: unknown }) {
+  const parsed = normalizePayload(raw);
+  if (parsed === null || parsed === undefined) {
+    return (
+      <View style={styles.payloadCard}>
+        <Text style={styles.payloadEmpty}>No payload recorded</Text>
+      </View>
+    );
+  }
+
+  if (typeof parsed === 'object' && !Array.isArray(parsed)) {
+    const entries = Object.entries(parsed as Record<string, unknown>);
+    if (entries.length === 0) {
+      return (
+        <View style={styles.payloadCard}>
+          <Text style={styles.payloadEmpty}>Empty payload</Text>
+        </View>
+      );
+    }
+    return (
+      <View style={styles.payloadCard}>
+        {entries.map(([k, v], idx) => (
+          <View key={k} style={[styles.payloadRow, idx < entries.length - 1 && styles.payloadDivider]}>
+            <Text style={styles.payloadKey}>{formatKeyLabel(k)}</Text>
+            <Text style={styles.payloadVal}>{formatFieldValue(v)}</Text>
+          </View>
+        ))}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.codeBox}>
+      <Text style={styles.codeText}>
+        {typeof parsed === 'string' ? parsed : JSON.stringify(parsed, null, 2)}
+      </Text>
+    </View>
+  );
 }
 
 export default function AuditTrailScreen() {
@@ -139,17 +201,13 @@ export default function AuditTrailScreen() {
             {selected.old_data ? (
               <View>
                 <Text style={styles.jsonLabel}>Previous Data</Text>
-                <View style={styles.codeBox}>
-                  <Text style={styles.codeText}>{prettyJson(selected.old_data)}</Text>
-                </View>
+                <PayloadCard raw={selected.old_data} />
               </View>
             ) : null}
 
             <View>
               <Text style={styles.jsonLabel}>Recorded Payload</Text>
-              <View style={styles.codeBox}>
-                <Text style={styles.codeText}>{prettyJson(selected.new_data)}</Text>
-              </View>
+              <PayloadCard raw={selected.new_data} />
             </View>
           </View>
         )}
@@ -194,6 +252,46 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     color: Colors.textSecondary,
     marginBottom: 8,
+  },
+  payloadCard: {
+    backgroundColor: Colors.bgMain,
+    borderRadius: Radii.lg,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+  },
+  payloadRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    paddingVertical: 10,
+    gap: 14,
+  },
+  payloadDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.divider,
+  },
+  payloadKey: {
+    fontFamily: Fonts.medium,
+    fontSize: 13,
+    color: Colors.textMuted,
+    flexShrink: 0,
+  },
+  payloadVal: {
+    fontFamily: Fonts.semi,
+    fontSize: 13.5,
+    color: Colors.textMain,
+    textAlign: 'right',
+    flex: 1,
+    fontVariant: ['tabular-nums'],
+  },
+  payloadEmpty: {
+    fontFamily: Fonts.regular,
+    fontSize: 13,
+    color: Colors.textMuted,
+    paddingVertical: 12,
+    textAlign: 'center',
   },
   codeBox: { backgroundColor: Colors.bgDark, padding: 14, borderRadius: Radii.md },
   codeText: { color: '#E2E8F0', fontSize: 12, lineHeight: 18, fontFamily: Fonts.mono },

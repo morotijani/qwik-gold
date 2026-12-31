@@ -156,8 +156,8 @@ export interface AuditLogItem {
   action: string;
   table_affected: string;
   record_id: number;
-  old_data?: string | null;
-  new_data?: string | null;
+  old_data?: unknown;
+  new_data?: unknown;
   ip_address?: string | null;
   timestamp: string;
 }
