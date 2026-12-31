@@ -1,7 +1,17 @@
 // src/context/AppContext.tsx
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { api, DEFAULT_API_URL, STORAGE_KEYS } from '../lib/api';
+import { api, DEFAULT_API_URL, NetworkOfflineError, STORAGE_KEYS } from '../lib/api';
+import {
+  clearAllCache,
+  loadLastSyncedAt,
+  loadOfflineQueue,
+  OfflineQueueItem,
+  remapTempCustomerIdInQueue,
+  saveLastSyncedAt,
+  saveOfflineQueue,
+} from '../lib/offlineSync';
 import { AuthUser, CalculationFormula, GoldType, SystemSettings } from '../types';
 
 export const DEFAULT_SETTINGS: SystemSettings = {
@@ -26,6 +36,12 @@ export interface PurchasePrefill {
   pricePerBlade?: string;
 }
 
+export interface SyncRunResult {
+  synced: number;
+  failed: number;
+  remaining: number;
+}
+
 interface AppContextValue {
   isReady: boolean;
   hasSeenOnboarding: boolean;
@@ -46,6 +62,18 @@ interface AppContextValue {
   updateApiUrl: (url: string) => Promise<void>;
   toast: { message: string; type: 'success' | 'error' | 'info' } | null;
   showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
+
+  // Offline & Sync Engine
+  isOffline: boolean;
+  isSyncing: boolean;
+  offlineQueue: OfflineQueueItem[];
+  pendingCount: number;
+  failedCount: number;
+  lastSyncedAt: string | null;
+  syncNow: (includeFailed?: boolean) => Promise<SyncRunResult>;
+  preloadForOffline: () => Promise<number>;
+  retryQueueItem: (id: string) => Promise<void>;
+  discardQueueItem: (id: string) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -59,13 +87,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [purchasePrefill, setPurchasePrefill] = useState<PurchasePrefill | null>(null);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
 
+  const [isOffline, setIsOffline] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [offlineQueue, setOfflineQueue] = useState<OfflineQueueItem[]>([]);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+
+  const syncingLockRef = useRef(false);
+  const userRef = useRef<AuthUser | null>(null);
+  userRef.current = user;
+
   const showToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'info') => {
     setToast({ message, type });
   }, []);
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3200);
+    const t = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -109,6 +146,154 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return settings;
   }, [settings]);
 
+  const preloadForOffline = useCallback(async (): Promise<number> => {
+    const activeUser = userRef.current;
+    if (!activeUser) return 0;
+
+    const endpoints = [
+      '/settings/get.php',
+      '/capital/balance.php',
+      '/customers/list.php',
+      '/purchases/list.php',
+      '/expenses/list.php?status=active&limit=100',
+    ];
+    if (activeUser.role !== 'salesperson') {
+      endpoints.push(
+        '/vault/status.php',
+        '/ledger/history.php?limit=6',
+        '/ledger/history.php?limit=100',
+        '/loans/list.php',
+        '/ledger/vault_stats.php',
+        '/ledger/sold_gold.php?limit=25'
+      );
+    }
+
+    let okCount = 0;
+    await Promise.all(
+      endpoints.map(async (ep) => {
+        try {
+          await api.get(ep, 8000);
+          okCount++;
+        } catch {
+          // ignore individual failure
+        }
+      })
+    );
+    return okCount;
+  }, []);
+
+  const syncNow = useCallback(
+    async (includeFailed = false): Promise<SyncRunResult> => {
+      if (syncingLockRef.current || !api.token) {
+        const current = await loadOfflineQueue();
+        return { synced: 0, failed: 0, remaining: current.length };
+      }
+
+      let queue = await loadOfflineQueue();
+      const candidates = queue.filter((q) => q.status === 'pending' || (includeFailed && q.status === 'failed'));
+      if (candidates.length === 0) {
+        return { synced: 0, failed: 0, remaining: queue.length };
+      }
+
+      syncingLockRef.current = true;
+      setIsSyncing(true);
+
+      let synced = 0;
+      let failed = 0;
+
+      try {
+        // Process strictly in FIFO order so ledger balances and temp customer IDs stay accurate
+        let i = 0;
+        while (i < queue.length) {
+          const currentItem = queue[i];
+          if (currentItem.status === 'failed' && !includeFailed) {
+            i++;
+            continue;
+          }
+
+          // Mark syncing
+          queue[i] = { ...currentItem, status: 'syncing', attempts: currentItem.attempts + 1 };
+          setOfflineQueue([...queue]);
+
+          try {
+            const res = await api.postDirect<any>(currentItem.endpoint, currentItem.payload, 15000);
+            setIsOffline(false);
+
+            // Remove synced item from queue
+            queue.splice(i, 1);
+
+            // If this created a customer offline, remap its temporary negative ID in later queued items
+            if (currentItem.endpoint === '/customers/create.php' && currentItem.tempId && res?.customer_id) {
+              queue = remapTempCustomerIdInQueue(queue, currentItem.tempId, Number(res.customer_id));
+            }
+
+            await saveOfflineQueue(queue);
+            setOfflineQueue([...queue]);
+            synced++;
+          } catch (err: any) {
+            if (err instanceof NetworkOfflineError) {
+              // Lost connection mid-sync: revert item to pending and stop until back online
+              queue[i] = { ...currentItem, status: 'pending' };
+              await saveOfflineQueue(queue);
+              setOfflineQueue([...queue]);
+              setIsOffline(true);
+              break;
+            } else {
+              // Real server validation error (e.g. insufficient balance or duplicate): flag for review
+              queue[i] = {
+                ...currentItem,
+                status: 'failed',
+                lastError: err?.message || 'Server rejected this record',
+              };
+              await saveOfflineQueue(queue);
+              setOfflineQueue([...queue]);
+              failed++;
+              i++;
+            }
+          }
+        }
+
+        if (synced > 0) {
+          const nowIso = new Date().toISOString();
+          await saveLastSyncedAt(nowIso);
+          setLastSyncedAt(nowIso);
+          // Refresh local cache from authoritative online server
+          preloadForOffline().catch(() => {});
+          showToast(
+            `Synced ${synced} offline ${synced === 1 ? 'record' : 'records'} to online server!`,
+            'success'
+          );
+        }
+      } finally {
+        syncingLockRef.current = false;
+        setIsSyncing(false);
+      }
+
+      return { synced, failed, remaining: queue.length };
+    },
+    [preloadForOffline, showToast]
+  );
+
+  const retryQueueItem = useCallback(
+    async (id: string) => {
+      const queue = await loadOfflineQueue();
+      const updated = queue.map((item) =>
+        item.id === id ? { ...item, status: 'pending' as const, lastError: null } : item
+      );
+      await saveOfflineQueue(updated);
+      setOfflineQueue(updated);
+      await syncNow(false);
+    },
+    [syncNow]
+  );
+
+  const discardQueueItem = useCallback(async (id: string) => {
+    const queue = await loadOfflineQueue();
+    const updated = queue.filter((item) => item.id !== id);
+    await saveOfflineQueue(updated);
+    setOfflineQueue(updated);
+  }, []);
+
   const completeOnboarding = useCallback(async () => {
     setHasSeenOnboarding(true);
     await AsyncStorage.setItem(STORAGE_KEYS.ONBOARDING_DONE, '1').catch(() => {});
@@ -117,6 +302,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     await api.setToken(null);
     await AsyncStorage.removeItem(STORAGE_KEYS.USER);
+    await clearAllCache();
     setUser(null);
   }, []);
 
@@ -126,20 +312,47 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       showToast('Session expired. Please sign in again.', 'error');
     });
 
+    api.setNetworkStatusHandler((online) => {
+      setIsOffline((prev) => {
+        if (prev && online) {
+          // Transitioned offline -> online: flush pending offline records automatically
+          setTimeout(() => {
+            syncNow(false).catch(() => {});
+          }, 300);
+        }
+        return !online;
+      });
+    });
+
+    api.setOfflineQueuedHandler((item) => {
+      setOfflineQueue((prev) => [...prev, item]);
+      setIsOffline(true);
+      showToast('No internet — saved offline. Will auto-sync when online.', 'info');
+    });
+
     (async () => {
       try {
         await api.hydrate();
         setApiUrlState(api.baseUrl);
 
-        const [savedUser, savedSettings, savedOnboarding] = await Promise.all([
+        const [savedUser, savedSettings, savedOnboarding, savedQueue, savedSyncTime] = await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.USER),
           AsyncStorage.getItem(STORAGE_KEYS.SETTINGS),
           AsyncStorage.getItem(STORAGE_KEYS.ONBOARDING_DONE),
+          loadOfflineQueue(),
+          loadLastSyncedAt(),
         ]);
 
         if (savedOnboarding === '1') {
           setHasSeenOnboarding(true);
         }
+
+        // Recover any items left in 'syncing' state if app was force-closed mid-sync
+        const cleanedQueue = savedQueue.map((q) =>
+          q.status === 'syncing' ? { ...q, status: 'pending' as const } : q
+        );
+        setOfflineQueue(cleanedQueue);
+        setLastSyncedAt(savedSyncTime);
 
         if (savedSettings) {
           try {
@@ -154,28 +367,65 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           } catch {}
         }
       } finally {
-        // Render immediately from local cache — never block startup on network!
         setIsReady(true);
       }
 
-      // Sync latest branding/settings in the background
       refreshSettings().catch(() => {});
     })();
   }, []);
 
+  // Auto-sync when app returns to foreground
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && userRef.current) {
+        api.testConnection().then((online) => {
+          setIsOffline(!online);
+          if (online) {
+            syncNow(false).catch(() => {});
+          }
+        });
+      }
+    });
+    return () => sub.remove();
+  }, [syncNow]);
+
+  const pendingCount = offlineQueue.filter((q) => q.status === 'pending' || q.status === 'syncing').length;
+  const failedCount = offlineQueue.filter((q) => q.status === 'failed').length;
+
+  // Periodic background connectivity check ONLY while offline or when pending items exist
+  useEffect(() => {
+    if (!user || (!isOffline && pendingCount === 0)) return;
+    const interval = setInterval(async () => {
+      if (syncingLockRef.current) return;
+      const online = await api.testConnection();
+      setIsOffline(!online);
+      if (online && pendingCount > 0) {
+        syncNow(false).catch(() => {});
+      }
+    }, 15000);
+    return () => clearInterval(interval);
+  }, [user, isOffline, pendingCount, syncNow]);
+
   const login = useCallback(
     async (username: string, password: string): Promise<AuthUser> => {
-      const data = await api.post<{ token: string; user: AuthUser }>('/auth/login.php', {
+      const data = await api.postDirect<{ token: string; user: AuthUser }>('/auth/login.php', {
         username: username.trim(),
         password,
       });
       await api.setToken(data.token);
       await AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(data.user));
+      userRef.current = data.user;
       setUser(data.user);
+      setIsOffline(false);
       refreshSettings().catch(() => {});
+      // Preload core data into offline cache quietly so field work is ready immediately
+      setTimeout(() => {
+        preloadForOffline().catch(() => {});
+        syncNow(false).catch(() => {});
+      }, 400);
       return data.user;
     },
-    [refreshSettings]
+    [refreshSettings, preloadForOffline, syncNow]
   );
 
   const updateLocalUser = useCallback(async (u: AuthUser) => {
@@ -218,6 +468,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         updateApiUrl,
         toast,
         showToast,
+        isOffline,
+        isSyncing,
+        offlineQueue,
+        pendingCount,
+        failedCount,
+        lastSyncedAt,
+        syncNow,
+        preloadForOffline,
+        retryQueueItem,
+        discardQueueItem,
       }}
     >
       {children}

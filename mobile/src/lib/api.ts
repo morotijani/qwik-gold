@@ -1,6 +1,14 @@
 // src/lib/api.ts
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
+import {
+  clearAllCache,
+  enqueueOfflineMutation,
+  isQueueableEndpoint,
+  OfflineQueueItem,
+  readCache,
+  saveCache,
+} from './offlineSync';
 
 export const DEFAULT_API_URL = 'https://gold.mukhlisfarhantrading.com/api';
 
@@ -29,13 +37,31 @@ export const STORAGE_KEYS = {
   ONBOARDING_DONE: 'qwik_gold_onboarding_done',
 };
 
+export class NetworkOfflineError extends Error {
+  public readonly isNetworkError = true;
+  constructor(message: string) {
+    super(message);
+    this.name = 'NetworkOfflineError';
+  }
+}
+
 class ApiClient {
   public baseUrl: string = DEFAULT_API_URL;
   public token: string | null = null;
   private onUnauthorized: (() => void) | null = null;
+  private onNetworkStatus: ((online: boolean) => void) | null = null;
+  private onOfflineQueued: ((item: OfflineQueueItem) => void) | null = null;
 
   public setUnauthorizedHandler(cb: () => void) {
     this.onUnauthorized = cb;
+  }
+
+  public setNetworkStatusHandler(cb: (online: boolean) => void) {
+    this.onNetworkStatus = cb;
+  }
+
+  public setOfflineQueuedHandler(cb: (item: OfflineQueueItem) => void) {
+    this.onOfflineQueued = cb;
   }
 
   public async hydrate(): Promise<void> {
@@ -51,6 +77,9 @@ class ApiClient {
 
   public async setBaseUrl(url: string): Promise<void> {
     const cleaned = url.trim().replace(/\/+$/, '') || DEFAULT_API_URL;
+    if (cleaned !== this.baseUrl) {
+      await clearAllCache();
+    }
     this.baseUrl = cleaned;
     await AsyncStorage.setItem(STORAGE_KEYS.API_URL, cleaned);
   }
@@ -75,11 +104,11 @@ class ApiClient {
     return `${this.getSiteOrigin()}/${cleanPath}`;
   }
 
-  public async request<T = any>(
+  public async rawRequest<T = any>(
     endpoint: string,
     method: 'GET' | 'POST' | 'PUT' = 'GET',
     body?: Record<string, any>,
-    timeoutMs = 15000
+    timeoutMs = 12000
   ): Promise<T> {
     const headers: Record<string, string> = {
       Accept: 'application/json',
@@ -104,11 +133,16 @@ class ApiClient {
     } catch (err: any) {
       clearTimeout(timer);
       if (err?.name === 'AbortError') {
-        throw new Error(`Connection timed out (${this.baseUrl}). Verify the server IP, Wi-Fi, or Windows Firewall.`);
+        throw new NetworkOfflineError(
+          `Connection timed out (${this.baseUrl}). Check internet or server connection.`
+        );
       }
-      throw new Error(err?.message || `Network error reaching ${this.baseUrl}`);
+      throw new NetworkOfflineError(err?.message || `Network unreachable (${this.baseUrl})`);
     }
     clearTimeout(timer);
+
+    // Reaching the server proves network connectivity is back
+    this.onNetworkStatus?.(true);
 
     if (res.status === 401) {
       await this.setToken(null);
@@ -132,18 +166,59 @@ class ApiClient {
     return json.data as T;
   }
 
-  public get<T = any>(endpoint: string, timeoutMs = 15000): Promise<T> {
-    return this.request<T>(endpoint, 'GET', undefined, timeoutMs);
+  /**
+   * Offline-first GET: fetches fresh data online and caches it;
+   * automatically falls back to local cache when offline.
+   */
+  public async get<T = any>(endpoint: string, timeoutMs = 10000): Promise<T> {
+    try {
+      const data = await this.rawRequest<T>(endpoint, 'GET', undefined, timeoutMs);
+      saveCache(endpoint, data).catch(() => {});
+      return data;
+    } catch (err: any) {
+      if (err instanceof NetworkOfflineError) {
+        this.onNetworkStatus?.(false);
+        const cached = await readCache<T>(endpoint);
+        if (cached) {
+          return cached.data;
+        }
+        throw new Error('Offline — this screen has not been cached yet. Connect once to load.');
+      }
+      throw err;
+    }
   }
 
-  public post<T = any>(endpoint: string, body?: Record<string, any>, timeoutMs = 15000): Promise<T> {
-    return this.request<T>(endpoint, 'POST', body, timeoutMs);
+  /**
+   * Direct POST to server (used by Sync Engine so queued items are never re-queued).
+   */
+  public postDirect<T = any>(endpoint: string, body?: Record<string, any>, timeoutMs = 12000): Promise<T> {
+    return this.rawRequest<T>(endpoint, 'POST', body, timeoutMs);
+  }
+
+  /**
+   * Offline-capable POST: sends live when online; if unreachable and endpoint
+   * is a queueable business record, stores locally in FIFO queue and patches local cache.
+   */
+  public async post<T = any>(endpoint: string, body?: Record<string, any>, timeoutMs = 12000): Promise<T> {
+    try {
+      return await this.postDirect<T>(endpoint, body, timeoutMs);
+    } catch (err: any) {
+      if (err instanceof NetworkOfflineError) {
+        this.onNetworkStatus?.(false);
+        if (isQueueableEndpoint(endpoint)) {
+          const { item, syntheticResponse } = await enqueueOfflineMutation<T>(endpoint, body || {});
+          this.onOfflineQueued?.(item);
+          return syntheticResponse;
+        }
+      }
+      throw err;
+    }
   }
 
   public async testConnection(urlToTest?: string): Promise<boolean> {
     const base = (urlToTest || this.baseUrl).trim().replace(/\/+$/, '');
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
+    const timer = setTimeout(() => controller.abort(), 4500);
     try {
       const res = await fetch(`${base}/settings/get.php`, {
         method: 'GET',

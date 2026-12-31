@@ -18,9 +18,10 @@ interface MenuItem {
 }
 
 export default function MoreScreen() {
-  const { user, isAdmin, isSalesperson, logout } = useApp();
+  const { user, isAdmin, isSalesperson, isOffline, pendingCount, failedCount, logout } = useApp();
   const router = useRouter();
   const roleMeta = roleDisplay(user?.role);
+  const totalQueued = pendingCount + failedCount;
 
   const operations: MenuItem[] = [
     {
@@ -92,6 +93,19 @@ export default function MoreScreen() {
     : [];
 
   const preferences: MenuItem[] = [
+    {
+      label: 'Offline & Sync Center',
+      subtitle:
+        totalQueued > 0
+          ? `${totalQueued} offline ${totalQueued === 1 ? 'record' : 'records'} waiting to sync`
+          : isOffline
+          ? 'Offline mode · Tap to check sync status'
+          : 'Preload data for offline field work & auto-sync',
+      icon: isOffline ? 'cloud-off' : 'cloud-sync',
+      color: totalQueued > 0 || isOffline ? Colors.goldBright : Colors.success,
+      bg: totalQueued > 0 || isOffline ? Colors.goldSoft : Colors.successSoft,
+      route: '/sync',
+    },
     ...(isAdmin
       ? [
           {

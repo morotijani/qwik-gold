@@ -19,13 +19,14 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { AppProvider, useApp } from '../src/context/AppContext';
 import { ToastBanner } from '../src/components/UI';
+import { OfflineBanner } from '../src/components/OfflineBanner';
 import { SPLASH_BG_BLUE, SplashOverlay } from '../src/components/SplashOverlay';
 import { Colors, Fonts } from '../src/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootNavigator() {
-  const { isReady, hasSeenOnboarding, user, purchasePrefill, toast } = useApp();
+  const { isReady, hasSeenOnboarding, user, purchasePrefill, toast, isOffline, isSyncing, pendingCount, failedCount } = useApp();
   const segments = useSegments();
   const router = useRouter();
   const [showSplash, setShowSplash] = useState(true);
@@ -76,11 +77,18 @@ function RootNavigator() {
     return <View style={{ flex: 1, backgroundColor: SPLASH_BG_BLUE }} />;
   }
 
-  const isLightStatusBar = showSplash || segments[0] === 'onboarding';
+  const bannerActive =
+    !showSplash &&
+    appReady &&
+    Boolean(user) &&
+    segments[0] !== 'sync' &&
+    (isOffline || isSyncing || pendingCount > 0 || failedCount > 0);
+  const isLightStatusBar = showSplash || segments[0] === 'onboarding' || bannerActive;
 
   return (
     <View style={{ flex: 1, backgroundColor: showSplash ? SPLASH_BG_BLUE : Colors.bgMain }}>
       <StatusBar style={isLightStatusBar ? 'light' : 'dark'} />
+      {!showSplash && appReady ? <OfflineBanner /> : null}
       {appReady ? (
         <Stack
           screenOptions={{
@@ -110,6 +118,7 @@ function RootNavigator() {
           <Stack.Screen name="users" options={{ title: 'Team & Admins' }} />
           <Stack.Screen name="audit" options={{ title: 'Audit Trail' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+          <Stack.Screen name="sync" options={{ title: 'Offline & Sync' }} />
           <Stack.Screen name="profile" options={{ title: 'My Profile' }} />
           <Stack.Screen name="help" options={{ title: 'Help & Formulas' }} />
         </Stack>
