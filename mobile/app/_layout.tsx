@@ -20,13 +20,25 @@ import {
 import { AppProvider, useApp } from '../src/context/AppContext';
 import { ToastBanner } from '../src/components/UI';
 import { OfflineBanner } from '../src/components/OfflineBanner';
+import { BiometricLockOverlay } from '../src/components/BiometricLockOverlay';
 import { SPLASH_BG_BLUE, SplashOverlay } from '../src/components/SplashOverlay';
 import { Colors, Fonts } from '../src/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootNavigator() {
-  const { isReady, hasSeenOnboarding, user, purchasePrefill, toast, isOffline, isSyncing, pendingCount, failedCount } = useApp();
+  const {
+    isReady,
+    hasSeenOnboarding,
+    user,
+    purchasePrefill,
+    toast,
+    isOffline,
+    isSyncing,
+    pendingCount,
+    failedCount,
+    isAppLocked,
+  } = useApp();
   const segments = useSegments();
   const router = useRouter();
   const [showSplash, setShowSplash] = useState(true);
@@ -77,13 +89,15 @@ function RootNavigator() {
     return <View style={{ flex: 1, backgroundColor: SPLASH_BG_BLUE }} />;
   }
 
+  const showBiometricLock = !showSplash && appReady && Boolean(user) && isAppLocked;
   const bannerActive =
     !showSplash &&
+    !showBiometricLock &&
     appReady &&
     Boolean(user) &&
     segments[0] !== 'sync' &&
     (isOffline || isSyncing || pendingCount > 0 || failedCount > 0);
-  const isLightStatusBar = showSplash || segments[0] === 'onboarding' || bannerActive;
+  const isLightStatusBar = showSplash || (!showBiometricLock && (segments[0] === 'onboarding' || bannerActive));
 
   return (
     <View style={{ flex: 1, backgroundColor: showSplash ? SPLASH_BG_BLUE : Colors.bgMain }}>
@@ -125,6 +139,8 @@ function RootNavigator() {
       ) : (
         <View style={{ flex: 1, backgroundColor: SPLASH_BG_BLUE }} />
       )}
+
+      {showBiometricLock && <BiometricLockOverlay />}
 
       {showSplash && <SplashOverlay ready={appReady} onFinish={handleSplashFinish} />}
 

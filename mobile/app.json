@@ -36,6 +36,12 @@
           "resizeMode": "contain",
           "backgroundColor": "#003087"
         }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow Qwik Gold to use Face ID to protect your vault and cash balances."
+        }
       ]
     ],
     "experiments": {

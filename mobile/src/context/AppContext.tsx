@@ -1,7 +1,8 @@
 // src/context/AppContext.tsx
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as LocalAuthentication from 'expo-local-authentication';
 import { api, DEFAULT_API_URL, NetworkOfflineError, STORAGE_KEYS } from '../lib/api';
 import {
   clearAllCache,
@@ -74,6 +75,14 @@ interface AppContextValue {
   preloadForOffline: () => Promise<number>;
   retryQueueItem: (id: string) => Promise<void>;
   discardQueueItem: (id: string) => Promise<void>;
+
+  // Biometric App Lock
+  biometricAvailable: boolean;
+  biometricLabel: string;
+  biometricEnabled: boolean;
+  isAppLocked: boolean;
+  setBiometricEnabled: (enabled: boolean) => Promise<boolean>;
+  unlockApp: () => Promise<boolean>;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -92,9 +101,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [offlineQueue, setOfflineQueue] = useState<OfflineQueueItem[]>([]);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
 
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [biometricLabel, setBiometricLabel] = useState('Biometric Lock');
+  const [biometricEnabled, setBiometricEnabledState] = useState(false);
+  const [isAppLocked, setIsAppLocked] = useState(false);
+
   const syncingLockRef = useRef(false);
   const userRef = useRef<AuthUser | null>(null);
   userRef.current = user;
+  const biometricEnabledRef = useRef(false);
+  biometricEnabledRef.current = biometricEnabled;
+  const isAuthenticatingRef = useRef(false);
+  const prevAppStateRef = useRef<string>(AppState.currentState || 'active');
 
   const showToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'info') => {
     setToast({ message, type });
@@ -307,8 +325,72 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     api.setCurrentUserName(null);
     await AsyncStorage.removeItem(STORAGE_KEYS.USER);
     await clearAllCache();
+    setIsAppLocked(false);
     setUser(null);
   }, []);
+
+  const unlockApp = useCallback(async (): Promise<boolean> => {
+    if (isAuthenticatingRef.current) return false;
+    isAuthenticatingRef.current = true;
+    try {
+      const result = await LocalAuthentication.authenticateAsync({
+        promptMessage: `Unlock ${settings.company_name || 'Qwik Gold'}`,
+        fallbackLabel: 'Use Passcode',
+        cancelLabel: 'Cancel',
+        disableDeviceFallback: false,
+      });
+      if (result.success) {
+        setIsAppLocked(false);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    } finally {
+      // Short cooldown so iOS Face ID sheet dismissal doesn't re-trigger lock
+      setTimeout(() => {
+        isAuthenticatingRef.current = false;
+      }, 600);
+    }
+  }, [settings.company_name]);
+
+  const setBiometricEnabled = useCallback(
+    async (enabled: boolean): Promise<boolean> => {
+      if (enabled) {
+        const hasHw = await LocalAuthentication.hasHardwareAsync();
+        const enrolled = await LocalAuthentication.isEnrolledAsync();
+        if (!hasHw || !enrolled) {
+          showToast('Enable Face ID or Fingerprint in your phone settings first.', 'error');
+          return false;
+        }
+        isAuthenticatingRef.current = true;
+        try {
+          const auth = await LocalAuthentication.authenticateAsync({
+            promptMessage: `Enable ${biometricLabel} for Qwik Gold`,
+            fallbackLabel: 'Use Passcode',
+            disableDeviceFallback: false,
+          });
+          if (!auth.success) {
+            showToast('Verification cancelled.', 'info');
+            return false;
+          }
+        } finally {
+          setTimeout(() => {
+            isAuthenticatingRef.current = false;
+          }, 600);
+        }
+      }
+
+      setBiometricEnabledState(enabled);
+      await AsyncStorage.setItem(STORAGE_KEYS.BIOMETRIC_LOCK, enabled ? '1' : '0').catch(() => {});
+      showToast(
+        enabled ? `${biometricLabel} app lock enabled` : `${biometricLabel} app lock disabled`,
+        'success'
+      );
+      return true;
+    },
+    [biometricLabel, showToast]
+  );
 
   useEffect(() => {
     api.setUnauthorizedHandler(() => {
@@ -339,13 +421,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         await api.hydrate();
         setApiUrlState(api.baseUrl);
 
-        const [savedUser, savedSettings, savedOnboarding, savedQueue, savedSyncTime] = await Promise.all([
+        const [savedUser, savedSettings, savedOnboarding, savedQueue, savedSyncTime, savedBiometric] = await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.USER),
           AsyncStorage.getItem(STORAGE_KEYS.SETTINGS),
           AsyncStorage.getItem(STORAGE_KEYS.ONBOARDING_DONE),
           loadOfflineQueue(),
           loadLastSyncedAt(),
+          AsyncStorage.getItem(STORAGE_KEYS.BIOMETRIC_LOCK),
         ]);
+
+        // Detect device biometric capability (Face ID / Fingerprint)
+        try {
+          const [hasHw, enrolled, types] = await Promise.all([
+            LocalAuthentication.hasHardwareAsync(),
+            LocalAuthentication.isEnrolledAsync(),
+            LocalAuthentication.supportedAuthenticationTypesAsync(),
+          ]);
+          const available = hasHw && enrolled;
+          setBiometricAvailable(available);
+          if (types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)) {
+            setBiometricLabel(Platform.OS === 'ios' ? 'Face ID' : 'Face Unlock');
+          } else if (types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)) {
+            setBiometricLabel(Platform.OS === 'ios' ? 'Touch ID' : 'Fingerprint');
+          } else {
+            setBiometricLabel('Biometric Lock');
+          }
+
+          const enabled = savedBiometric === '1' && available;
+          setBiometricEnabledState(enabled);
+          if (enabled && api.token && savedUser) {
+            setIsAppLocked(true);
+          }
+        } catch {
+          setBiometricAvailable(false);
+        }
 
         if (savedOnboarding === '1') {
           setHasSeenOnboarding(true);
@@ -380,10 +489,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
-  // Auto-sync when app returns to foreground
+  // Auto-sync + biometric lock on app resume from background
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && userRef.current) {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      const prevState = prevAppStateRef.current;
+      prevAppStateRef.current = nextState;
+
+      if (prevState === 'background' && nextState === 'active' && userRef.current) {
+        if (biometricEnabledRef.current && !isAuthenticatingRef.current) {
+          setIsAppLocked(true);
+        }
         api.testConnection().then((online) => {
           setIsOffline(!online);
           if (online) {
@@ -485,6 +600,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         preloadForOffline,
         retryQueueItem,
         discardQueueItem,
+        biometricAvailable,
+        biometricLabel,
+        biometricEnabled,
+        isAppLocked,
+        setBiometricEnabled,
+        unlockApp,
       }}
     >
       {children}

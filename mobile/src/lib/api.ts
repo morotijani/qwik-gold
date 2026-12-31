@@ -36,6 +36,7 @@ export const STORAGE_KEYS = {
   SETTINGS: 'qwik_gold_settings',
   API_URL: 'qwik_gold_api_url',
   ONBOARDING_DONE: 'qwik_gold_onboarding_done',
+  BIOMETRIC_LOCK: 'qwik_gold_biometric_lock',
 };
 
 export class NetworkOfflineError extends Error {

@@ -18,7 +18,17 @@ interface MenuItem {
 }
 
 export default function MoreScreen() {
-  const { user, isAdmin, isSalesperson, isOffline, pendingCount, failedCount, logout } = useApp();
+  const {
+    user,
+    isAdmin,
+    isSalesperson,
+    isOffline,
+    pendingCount,
+    failedCount,
+    biometricEnabled,
+    biometricLabel,
+    logout,
+  } = useApp();
   const router = useRouter();
   const roleMeta = roleDisplay(user?.role);
   const totalQueued = pendingCount + failedCount;
@@ -105,6 +115,14 @@ export default function MoreScreen() {
       color: totalQueued > 0 || isOffline ? Colors.goldBright : Colors.success,
       bg: totalQueued > 0 || isOffline ? Colors.goldSoft : Colors.successSoft,
       route: '/sync',
+    },
+    {
+      label: biometricLabel,
+      subtitle: biometricEnabled ? 'Enabled · Locks on app open & resume' : 'Off · Enable Face ID or Fingerprint lock',
+      icon: biometricLabel.toLowerCase().includes('face') ? 'face' : 'fingerprint',
+      color: biometricEnabled ? Colors.cobalt : Colors.textMuted,
+      bg: biometricEnabled ? Colors.primarySoft : Colors.bgSubtle,
+      route: '/profile',
     },
     ...(isAdmin
       ? [

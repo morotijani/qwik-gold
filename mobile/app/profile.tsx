@@ -1,6 +1,7 @@
 // app/profile.tsx
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useApp } from '../src/context/AppContext';
 import { api } from '../src/lib/api';
 import { roleDisplay } from '../src/lib/format';
@@ -9,7 +10,15 @@ import { Colors, Fonts } from '../src/theme';
 import { AuthUser } from '../src/types';
 
 export default function ProfileScreen() {
-  const { user, updateLocalUser, showToast } = useApp();
+  const {
+    user,
+    updateLocalUser,
+    showToast,
+    biometricAvailable,
+    biometricLabel,
+    biometricEnabled,
+    setBiometricEnabled,
+  } = useApp();
   const roleMeta = roleDisplay(user?.role);
 
   const [name, setName] = useState(user?.name || '');
@@ -106,6 +115,40 @@ export default function ProfileScreen() {
       </Card>
 
       <Card style={styles.card}>
+        <Text style={styles.cardTitle}>App Lock</Text>
+        <Text style={styles.cardSub}>
+          Protect cash balances and vault records automatically when returning to the app.
+        </Text>
+        <View style={styles.biometricRow}>
+          <View style={styles.biometricIcon}>
+            <MaterialIcons
+              name={biometricLabel.toLowerCase().includes('face') ? 'face' : 'fingerprint'}
+              size={22}
+              color={Colors.cobalt}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.biometricTitle}>{biometricLabel}</Text>
+            <Text style={styles.biometricSub}>
+              {biometricAvailable
+                ? biometricEnabled
+                  ? 'Active on app open & resume'
+                  : 'Off · Tap switch to enable'
+                : 'Not set up on this device'}
+            </Text>
+          </View>
+          <Switch
+            value={biometricEnabled}
+            onValueChange={(val) => {
+              setBiometricEnabled(val);
+            }}
+            trackColor={{ false: '#DCE2EA', true: Colors.cobalt }}
+            thumbColor={Colors.white}
+          />
+        </View>
+      </Card>
+
+      <Card style={styles.card}>
         <Text style={styles.cardTitle}>Security</Text>
         <Text style={styles.cardSub}>Use a strong password of at least 6 characters.</Text>
         <InputField
@@ -155,4 +198,23 @@ const styles = StyleSheet.create({
   card: { padding: 20 },
   cardTitle: { fontFamily: Fonts.displaySemi, fontSize: 17, color: Colors.textMain, letterSpacing: -0.3 },
   cardSub: { fontFamily: Fonts.regular, fontSize: 13, color: Colors.textMuted, marginTop: 3 },
+  biometricRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 16,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: Colors.divider,
+  },
+  biometricIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: Colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  biometricTitle: { fontFamily: Fonts.semi, fontSize: 15, color: Colors.textMain },
+  biometricSub: { fontFamily: Fonts.regular, fontSize: 12.5, color: Colors.textMuted, marginTop: 2 },
 });

@@ -53,6 +53,8 @@ export default function PurchasesScreen() {
   const [priceBlade, setPriceBlade] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [availableCash, setAvailableCash] = useState<number | null>(null);
+  const [loadingCash, setLoadingCash] = useState(false);
 
   const [selectedReceipt, setSelectedReceipt] = useState<PurchaseItem | null>(null);
 
@@ -61,12 +63,16 @@ export default function PurchasesScreen() {
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
       try {
-        const [list, custList] = await Promise.all([
+        const [list, custList, capRes] = await Promise.all([
           api.get<PurchaseItem[]>('/purchases/list.php'),
           api.get<CustomerItem[]>('/customers/list.php'),
+          api.get<{ available_cash_ghs: number }>('/capital/balance.php').catch(() => null),
         ]);
         setPurchases(Array.isArray(list) ? list : []);
         setCustomers(Array.isArray(custList) ? custList : []);
+        if (capRes && capRes.available_cash_ghs !== undefined) {
+          setAvailableCash(Number(capRes.available_cash_ghs) || 0);
+        }
       } catch (err: any) {
         showToast(err?.message || 'Failed to load purchases', 'error');
       } finally {
@@ -76,6 +82,20 @@ export default function PurchasesScreen() {
     },
     [showToast]
   );
+
+  const refreshAvailableCash = useCallback(async () => {
+    setLoadingCash(true);
+    try {
+      const capRes = await api.get<{ available_cash_ghs: number }>('/capital/balance.php');
+      if (capRes && capRes.available_cash_ghs !== undefined) {
+        setAvailableCash(Number(capRes.available_cash_ghs) || 0);
+      }
+    } catch {
+      // Keep cached/last-known balance
+    } finally {
+      setLoadingCash(false);
+    }
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -93,7 +113,8 @@ export default function PurchasesScreen() {
     setStep(1);
     setWizardVisible(true);
     setPurchasePrefill(null);
-  }, [purchasePrefill, setPurchasePrefill]);
+    refreshAvailableCash();
+  }, [purchasePrefill, setPurchasePrefill, refreshAvailableCash]);
 
   const discountPercent = settings.purity_discount_percent ?? 0.7;
   const formula = settings.calculation_formula || 'mayrocy';
@@ -112,6 +133,14 @@ export default function PurchasesScreen() {
 
   const ballsCalc = useMemo(() => calculateGoldBalls(grams, priceBlade), [grams, priceBlade]);
   const totalPayout = goldType === 'refined' ? refinedCalc.totalPayout : ballsCalc.totalPayout;
+  const isInsufficientLiquidity =
+    availableCash !== null && totalPayout > availableCash + 0.001;
+  const liquidityShortfall =
+    isInsufficientLiquidity && availableCash !== null
+      ? Math.max(0, totalPayout - availableCash)
+      : 0;
+  const balanceAfterPurchase =
+    availableCash !== null ? availableCash - totalPayout : null;
 
   const filteredPurchases = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -151,6 +180,7 @@ export default function PurchasesScreen() {
     setPriceBlade('');
     setNotes('');
     setWizardVisible(true);
+    refreshAvailableCash();
   };
 
   const handleNextStep = () => {
@@ -162,11 +192,26 @@ export default function PurchasesScreen() {
       if ((parseFloat(grams) || 0) <= 0) return showToast('Enter valid weight in grams', 'error');
       if (goldType === 'refined' && (parseFloat(volume) || 0) <= 0) return showToast('Enter valid water volume', 'error');
       if (totalPayout <= 0) return showToast('Total payout must be greater than 0', 'error');
+      if (availableCash === null) {
+        return showToast('Could not verify available liquidity. Reopen modal or preload offline data.', 'error');
+      }
+      if (isInsufficientLiquidity) {
+        return showToast(
+          `Insufficient office liquidity (${formatGHS(availableCash)} available).`,
+          'error'
+        );
+      }
       setStep(3);
     }
   };
 
   const handleConfirmPurchase = async () => {
+    if (availableCash !== null && totalPayout > availableCash + 0.001) {
+      return showToast(
+        `Insufficient office liquidity (${formatGHS(availableCash)} available).`,
+        'error'
+      );
+    }
     setSubmitting(true);
     try {
       const sellerNote =
@@ -424,6 +469,37 @@ export default function PurchasesScreen() {
 
         {step === 2 && (
           <View>
+            <View
+              style={[
+                styles.liquidityBanner,
+                isInsufficientLiquidity && styles.liquidityBannerDanger,
+              ]}
+            >
+              <View style={styles.liquidityTopRow}>
+                <Text style={styles.liquidityLabel}>Company Available Liquidity</Text>
+                <Text
+                  style={[
+                    styles.liquidityVal,
+                    isInsufficientLiquidity && { color: Colors.danger },
+                  ]}
+                >
+                  {loadingCash && availableCash === null
+                    ? 'Checking...'
+                    : availableCash !== null
+                    ? formatGHS(availableCash)
+                    : 'Unavailable'}
+                </Text>
+              </View>
+              {isInsufficientLiquidity && (
+                <View style={styles.liquidityWarnRow}>
+                  <MaterialIcons name="error-outline" size={16} color={Colors.danger} />
+                  <Text style={styles.liquidityWarnText}>
+                    Insufficient cash by {formatGHS(liquidityShortfall)}. Inject capital before purchasing.
+                  </Text>
+                </View>
+              )}
+            </View>
+
             <InputField
               label="Weight (Grams)"
               required
@@ -500,14 +576,32 @@ export default function PurchasesScreen() {
             <InputField label="Notes (Optional)" placeholder="Remarks..." value={notes} onChangeText={setNotes} />
 
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <AppButton title="Back" variant="outline" onPress={() => setStep(1)} style={{ flex: 1 }} />
-              <AppButton title="Review Order" icon="arrow-forward" onPress={handleNextStep} style={{ flex: 2 }} />
+              <AppButton title="Back" variant="ghost" onPress={() => setStep(1)} style={{ flex: 1 }} />
+              <AppButton
+                title={isInsufficientLiquidity ? 'Insufficient Cash' : 'Review Order'}
+                icon={isInsufficientLiquidity ? 'block' : 'arrow-forward'}
+                variant={isInsufficientLiquidity ? 'danger' : 'primary'}
+                disabled={isInsufficientLiquidity || loadingCash}
+                onPress={handleNextStep}
+                style={{ flex: 2 }}
+              />
             </View>
           </View>
         )}
 
         {step === 3 && (
           <View>
+            {isInsufficientLiquidity && (
+              <View style={[styles.liquidityBanner, styles.liquidityBannerDanger]}>
+                <View style={styles.liquidityWarnRow}>
+                  <MaterialIcons name="error-outline" size={17} color={Colors.danger} />
+                  <Text style={styles.liquidityWarnText}>
+                    Insufficient cash by {formatGHS(liquidityShortfall)}. Purchase is blocked to prevent negative liquidity.
+                  </Text>
+                </View>
+              </View>
+            )}
+
             <View style={styles.previewBox}>
               <View style={styles.previewRow}>
                 <Text style={styles.previewKey}>Seller</Text>
@@ -538,16 +632,44 @@ export default function PurchasesScreen() {
               )}
               <View style={[styles.previewRow, styles.previewTotal]}>
                 <Text style={styles.previewTotalLabel}>Cash Payout</Text>
-                <Text style={styles.previewTotalAmt}>{formatGHS(totalPayout)}</Text>
+                <Text
+                  style={[
+                    styles.previewTotalAmt,
+                    isInsufficientLiquidity && { color: Colors.danger },
+                  ]}
+                >
+                  {formatGHS(totalPayout)}
+                </Text>
               </View>
+
+              {availableCash !== null && (
+                <>
+                  <View style={styles.previewRow}>
+                    <Text style={styles.previewKey}>Available Liquidity</Text>
+                    <Text style={styles.previewVal}>{formatGHS(availableCash)}</Text>
+                  </View>
+                  <View style={styles.previewRow}>
+                    <Text style={styles.previewKey}>Balance After Payout</Text>
+                    <Text
+                      style={[
+                        styles.previewVal,
+                        { color: (balanceAfterPurchase ?? 0) < 0 ? Colors.danger : Colors.success },
+                      ]}
+                    >
+                      {formatGHS(balanceAfterPurchase ?? 0)}
+                    </Text>
+                  </View>
+                </>
+              )}
             </View>
 
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <AppButton title="Back" variant="outline" onPress={() => setStep(2)} style={{ flex: 1 }} />
+              <AppButton title="Back" variant="ghost" onPress={() => setStep(2)} style={{ flex: 1 }} />
               <AppButton
                 title="Confirm & Pay"
                 icon="check"
                 variant="success"
+                disabled={isInsufficientLiquidity || availableCash === null}
                 loading={submitting}
                 onPress={handleConfirmPurchase}
                 style={{ flex: 2 }}
@@ -670,4 +792,33 @@ const styles = StyleSheet.create({
   receiptBrand: { fontFamily: Fonts.displayBold, fontSize: 19, color: Colors.textMain, textAlign: 'center' },
   receiptRef: { fontFamily: Fonts.mono, fontSize: 12, color: Colors.textMuted, textAlign: 'center', marginTop: 2 },
   receiptDivider: { borderBottomWidth: 1, borderStyle: 'dashed', borderBottomColor: Colors.border, marginVertical: 12 },
+  liquidityBanner: {
+    backgroundColor: Colors.bgMain,
+    borderRadius: Radii.md,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    marginBottom: 16,
+    gap: 6,
+  },
+  liquidityBannerDanger: {
+    backgroundColor: Colors.dangerSoft,
+    borderColor: '#FECACA',
+  },
+  liquidityTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+  },
+  liquidityLabel: { fontFamily: Fonts.medium, fontSize: 13, color: Colors.textSecondary },
+  liquidityVal: {
+    fontFamily: Fonts.displaySemi,
+    fontSize: 15.5,
+    color: Colors.success,
+    fontVariant: ['tabular-nums'],
+  },
+  liquidityWarnRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  liquidityWarnText: { flex: 1, fontFamily: Fonts.semi, fontSize: 12.5, color: Colors.danger, lineHeight: 17 },
 });
